@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Daily 9:30am SGT job (GitHub Actions or launchd): update DB, score/generate picks, rebuild the EDA report, run the TOTO alert."""
+"""Scheduled job (GitHub Actions or launchd), mornings and 10pm SGT: update DB, score/generate picks, rebuild the
+EDA report, and send the post-draw results alert after every TOTO/4D draw (a missed 10pm alert goes out next morning)."""
 from __future__ import annotations
 
 import logging
 import traceback
 
 import eda_report
-import toto_alert
+import results_alert
 import update_db
 from analysis import picks
 from sgpools import db, notify
@@ -44,11 +45,13 @@ def main() -> None:
         log.exception("report build failed")
         errors.append("Report build failed:\n" + traceback.format_exc(limit=2))
 
+    # The pre-draw TOTO alert (toto_alert.py) is no longer scheduled: the 10pm results alert after
+    # every draw already carries the next TOTO draw, its estimated prize and the picks.
     try:
-        toto_alert.run()
+        results_alert.run()
     except Exception:
-        log.exception("TOTO alert failed")
-        errors.append("TOTO alert failed:\n" + traceback.format_exc(limit=2))
+        log.exception("results alert failed")
+        errors.append("Results alert failed:\n" + traceback.format_exc(limit=2))
 
     if errors:
         try:

@@ -296,10 +296,22 @@ def score_toto(nums: list[int], win: list[int], additional: int) -> tuple[int, b
     return m, add, TOTO_GROUPS.get((m, add))
 
 
+def fourd_near_miss(pick: str, winners) -> tuple[int, str | None, str | None]:
+    """Most digits in the right position against any winning number: (digits, number, category)."""
+    best = (-1, None, None)
+    for w, c in winners:
+        m = sum(a == b for a, b in zip(pick, w))
+        if m > best[0]:
+            best = (m, w, c)
+    return best
+
+
 def score_past(conn) -> int:
     """Score stored picks whose draw has a result. Returns number of picks scored."""
     n = 0
-    pending = conn.execute("SELECT * FROM picks WHERE result IS NULL").fetchall()
+    # unscored picks, plus 4D picks scored before the near-miss fields were stored
+    pending = conn.execute("SELECT * FROM picks WHERE result IS NULL OR "
+                           "(game='fourd' AND result NOT LIKE '%best_match%' AND result NOT LIKE '%no_draw%')").fetchall()
     latest = {g: conn.execute(f"SELECT MAX(draw_date) FROM {t}").fetchone()[0] for g, t in (("toto", "toto_draws"), ("fourd", "fourd_draws"))}
     with conn:
         for p in pending:
@@ -326,9 +338,14 @@ def score_past(conn) -> int:
                         conn.execute("UPDATE picks SET result=? WHERE game=? AND draw_date=? AND set_no=?",
                                      (json.dumps({"no_draw": True}), p["game"], p["draw_date"], p["set_no"]))
                     continue
-                hit = conn.execute("SELECT category FROM fourd_numbers WHERE draw_no=? AND number=?", (d["draw_no"], nums)).fetchone()
-                result = {"draw_no": d["draw_no"], "category": hit[0] if hit else None}
-                prize = hit[0] if hit else None
+                winners = conn.execute("SELECT number, category FROM fourd_numbers WHERE draw_no=? ORDER BY "
+                                       "CASE category WHEN 'first' THEN 1 WHEN 'second' THEN 2 WHEN 'third' THEN 3 "
+                                       "WHEN 'starter' THEN 4 ELSE 5 END, position", (d["draw_no"],)).fetchall()
+                cat = next((c for n, c in winners if n == nums), None)
+                best, closest, closest_cat = fourd_near_miss(nums, winners)
+                result = {"draw_no": d["draw_no"], "category": cat, "amount": FOURD_BIG.get(cat, 0),
+                          "best_match": best, "closest": closest, "closest_cat": closest_cat}
+                prize = cat
             conn.execute("UPDATE picks SET result=?, prize=? WHERE game=? AND draw_date=? AND set_no=?",
                          (json.dumps(result), prize, p["game"], p["draw_date"], p["set_no"]))
             n += 1
@@ -362,8 +379,9 @@ def _history(conn, game: str) -> list[dict]:
             else:
                 winners = [(w[0], w[1]) for w in conn.execute(
                     "SELECT number, category FROM fourd_numbers WHERE draw_no=?", (res["draw_no"],))]
-                first = next((n for n, c in winners if c == "first"), None)
-                h = {"date": r["draw_date"], "no": res["draw_no"], "first": first, "winners": winners, "sets": []}
+                top = {c: n for n, c in winners if c in ("first", "second", "third")}
+                h = {"date": r["draw_date"], "no": res["draw_no"], "first": top.get("first"), "second": top.get("second"),
+                     "third": top.get("third"), "winners": winners, "sets": []}
             by_date[r["draw_date"]] = h
         if game == "toto":
             h["sets"].append({"lens": r["lens"], "numbers": nums, "matched": res["matched"], "add": res["additional"],
@@ -371,11 +389,7 @@ def _history(conn, game: str) -> list[dict]:
         else:
             cat = res.get("category")
             # closest near-miss: most digits in the right position against any of the 23 winners
-            best_n, best_c, best = None, None, -1
-            for w, c in h["winners"]:
-                m = sum(a == b for a, b in zip(nums, w))
-                if m > best:
-                    best_n, best_c, best = w, c, m
+            best, best_n, best_c = fourd_near_miss(nums, h["winners"])
             h["sets"].append({"lens": r["lens"], "numbers": nums, "category": cat, "amount": FOURD_BIG.get(cat, 0),
                               "best_match": best, "closest": best_n, "closest_cat": best_c})
     for h in by_date.values():

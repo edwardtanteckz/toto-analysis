@@ -50,6 +50,11 @@ CREATE TABLE IF NOT EXISTS alerts_sent (
     sent_at   TEXT NOT NULL,
     message   TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS result_alerts (
+    draw_date TEXT PRIMARY KEY,    -- one post-draw results alert per draw date (TOTO and/or 4D)
+    sent_at   TEXT NOT NULL,
+    message   TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS picks (
     game       TEXT NOT NULL,      -- toto | fourd
     draw_date  TEXT NOT NULL,

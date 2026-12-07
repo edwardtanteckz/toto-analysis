@@ -1,6 +1,8 @@
 """Scrapers for Singapore Pools TOTO and 4D public result pages."""
 from __future__ import annotations
 
+import base64
+import logging
 import re
 import time
 from dataclasses import dataclass, field
@@ -8,6 +10,8 @@ from datetime import date, datetime
 
 import requests
 from bs4 import BeautifulSoup
+
+log = logging.getLogger(__name__)
 
 BASE = "https://www.singaporepools.com.sg"
 ARCHIVE = f"{BASE}/DataFileArchive/Lottery/Output"
@@ -148,6 +152,19 @@ class FourDResult:
     consolation: list[str]
 
 
+FOURD_PRIZES_PER_LIST = 10  # starter and consolation normally have 10 numbers each (23 winners in all)
+
+
+def draw_ref(draw_no: int) -> DrawRef:
+    """Reference to any TOTO or 4D draw by number, including draws older than the ~3-year draw lists.
+
+    The result page's query string is just base64("DrawNumber=<n>"); the draw date is only known
+    once the page is fetched, so it is left as date.min here.
+    """
+    qs = "sppl=" + base64.b64encode(f"DrawNumber={draw_no}".encode()).decode()
+    return DrawRef(draw_no=draw_no, draw_date=date.min, querystring=qs)
+
+
 def fetch_fourd(ref: DrawRef) -> FourDResult:
     soup = BeautifulSoup(_get(FOURD_RESULT_URL.format(qs=ref.querystring)), "html.parser")
     draw_no = int(re.sub(r"\D", "", _text(soup, "drawNumber")))
@@ -157,15 +174,28 @@ def fetch_fourd(ref: DrawRef) -> FourDResult:
     def nums(cls):
         body = soup.find(class_=cls)
         if body is None:
-            return []
-        return [td.get_text(strip=True) for td in body.find_all("td") if re.fullmatch(r"\d{4}", td.get_text(strip=True))]
+            raise ValueError(f"draw {draw_no}: missing .{cls}")
+        cells = [td.get_text(strip=True) for td in body.find_all("td")]
+        found = [c for c in cells if re.fullmatch(r"\d{4}", c)]
+        if not found:
+            raise ValueError(f"draw {draw_no}: no 4-digit numbers in .{cls}")
+        if len(found) != FOURD_PRIZES_PER_LIST:
+            # Some early draws (e.g. 500, 1991) genuinely list fewer numbers on the official page.
+            log.warning("4D draw %d: %d numbers in .%s (expected %d)", draw_no, len(found), cls, FOURD_PRIZES_PER_LIST)
+        return found
+
+    def top(cls):
+        n = _text(soup, cls)
+        if not re.fullmatch(r"\d{4}", n):
+            raise ValueError(f"draw {draw_no}: bad .{cls} value {n!r}")
+        return n
 
     return FourDResult(
         draw_no=draw_no,
         draw_date=_parse_date(_text(soup, "drawDate")),
-        first=_text(soup, "tdFirstPrize"),
-        second=_text(soup, "tdSecondPrize"),
-        third=_text(soup, "tdThirdPrize"),
+        first=top("tdFirstPrize"),
+        second=top("tdSecondPrize"),
+        third=top("tdThirdPrize"),
         starter=nums("tbodyStarterPrizes"),
         consolation=nums("tbodyConsolationPrizes"),
     )

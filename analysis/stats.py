@@ -24,10 +24,15 @@ SEED = 20261115
 
 
 # ---------------------------------------------------------------- loading
+TOTO_49_FIRST_DRAW = 2995  # 9 Oct 2014: TOTO moved from 6/45 to 6/49 (and added Group 7)
+
+
 def load_toto(conn: sqlite3.Connection):
+    """6/49-era draws only: the DB also holds 6/45 draws back to 2000, which would bias every
+    per-number test (numbers 46-49 could not be drawn)."""
     rows = conn.execute(
         "SELECT draw_no, draw_date, n1,n2,n3,n4,n5,n6, additional, group1_prize "
-        "FROM toto_draws ORDER BY draw_no"
+        "FROM toto_draws WHERE draw_no >= ? ORDER BY draw_no", (TOTO_49_FIRST_DRAW,)
     ).fetchall()
     return [dict(r) for r in rows]
 

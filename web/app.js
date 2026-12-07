@@ -386,6 +386,8 @@
       $(prefix + "k-tiles").innerHTML = `<p class="muted" style="grid-column:1/-1">Your record starts after ${G.next ? longDate(G.next.date) : "the next draw"}. ` +
         `Each morning after a draw, the picks are scored against the actual result and this section fills in.</p>`;
       card.querySelector(".luck-grid").hidden = true;
+      $(prefix + "k-lens").parentElement.hidden = true;
+      card.querySelector(".lens-perf-title").hidden = true;
       const wrap = $(prefix + "k-table").parentElement;  // .table-scroll
       wrap.hidden = true;
       if (wrap.previousElementSibling) wrap.previousElementSibling.hidden = true;
@@ -402,6 +404,30 @@
       <div><div class="v">${fmt(prizes)} <span class="muted" style="font-size:14px">vs ${fmt(exp, 2)}</span></div><div class="l">prizes won vs expected for random tickets</div></div>
       <div><div class="v">${fmt(pct, 0)}%</div><div class="l">luck percentile: random players who'd have won fewer prizes (P(≥${prizes}) = ${fmtP(pAtLeast)})</div></div>
       <div><div class="v">${won - n >= 0 ? "+" : "−"}$${fmt(Math.abs(won - n))}</div><div class="l">net: won $${fmt(won)} on $${fmt(n)} spent</div></div>`;
+
+    // Per-method scorecard: how close each lens's picks came to the actual draws vs a random ticket.
+    const pmfMean = (pmf) => pmf.reduce((a, p, k) => a + k * p, 0);
+    const expMatch = pmfMean(isToto ? PK.toto_match_pmf : PK.fourd_best_pmf);
+    const lensRows = lensNames.map((lens, i) => {
+      const ls = sets.filter((s) => s.lens === lens);
+      const k = ls.map((s) => (isToto ? s.matched : s.best_match));
+      const avg = k.reduce((a, v) => a + v, 0) / Math.max(ls.length, 1);
+      const lwon = ls.reduce((a, s) => a + s.amount, 0);
+      const lprizes = ls.filter((s) => s.amount > 0).length;
+      const net = lwon - ls.length;
+      const dist = isToto
+        ? [0, 1, 2].map((m) => k.filter((v) => v === m).length).concat([k.filter((v) => v >= 3).length])
+        : [k.filter((v) => v <= 1).length, k.filter((v) => v === 2).length, k.filter((v) => v === 3).length, k.filter((v) => v === 4).length];
+      return `<tr><td><span class="lg"><i style="--c:${LENS_COLORS[i]}"></i>${lens}</span></td><td>${fmt(ls.length)}</td>` +
+        `<td><b>${fmt(avg, 2)}</b> <span class="muted">vs ${fmt(expMatch, 2)}</span></td>` +
+        dist.map((v) => `<td>${fmt(v)}</td>`).join("") +
+        `<td>${fmt(lprizes)}</td><td>${money(lwon)}</td><td>${net >= 0 ? "+" : "−"}$${fmt(Math.abs(net))}</td></tr>`;
+    }).join("");
+    $(prefix + "k-lens").innerHTML = `<thead><tr><th>Method</th><th>${isToto ? "Sets" : "Numbers"}</th>` +
+      (isToto
+        ? `<th>Avg numbers matched <span class="muted">vs random</span></th><th>0 hit</th><th>1 hit</th><th>2 hits</th><th>3+ hits</th>`
+        : `<th>Avg digits in place, closest winner <span class="muted">vs random</span></th><th>≤1 digit</th><th>2 digits</th><th>3 digits</th><th>Exact (prize)</th>`) +
+      `<th>Prizes</th><th>Won</th><th>Net at $1/${isToto ? "set" : "number"}</th></tr></thead><tbody>${lensRows}</tbody>`;
 
     $(prefix + "k-dist-title").textContent = isToto
       ? "Winning numbers matched per set vs expected (3+ wins a prize)"
@@ -440,7 +466,10 @@
     const rows = H.slice().reverse().map((h) => {
       const actual = isToto
         ? `${totoBalls(h.nums, false)} <span class="ball add">${h.add}</span>`
-        : `<span class="digits" style="font-size:16px">${h.first || "–"}</span><div class="muted">1st prize (all 23 checked)</div>`;
+        : `<span class="digits" style="font-size:16px">${h.first || "–"}</span> <span class="muted">1st</span><br>` +
+          `<span class="digits" style="font-size:14px">${h.second || "–"}</span> <span class="muted">2nd</span> ` +
+          `<span class="digits" style="font-size:14px">${h.third || "–"}</span> <span class="muted">3rd</span>` +
+          `<div class="muted">picks checked against all 23 winners</div>`;
       const cells = h.sets.map((s) => {
         const tag = s.amount > 0
           ? `<span class="prize-tag won">${isToto ? "Group " + s.group : s.category} · ${money(s.amount)}</span>`

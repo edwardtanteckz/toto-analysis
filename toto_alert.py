@@ -52,13 +52,17 @@ FOURD_ODDS_NOTE = (f"4D odds per number (Big bet): any prize 1 in {1 / picks.P_4
                    "1st prize 1 in 10,000 (same for every number).")
 
 
-def format_message(nxt: scraper.NextToto, sets: list[dict] | None = None,
+def format_message(nxt: scraper.NextToto | None, sets: list[dict] | None = None,
                    fourd: tuple[date, list[dict]] | None = None) -> notify.Message:
-    prize = f"${nxt.est_jackpot:,}" if nxt.est_jackpot else (nxt.raw_jackpot or "n/a")
-    when = f"{nxt.draw_date:%a, %d %b %Y}, 6.30pm"
-    slack = f":8ball: *TOTO draw coming up*\n*Draw date:* {when}\n*Est. Group 1 (grand) prize:* {prize}"
-    tg = (f"🎱 <b>TOTO draw coming up</b>\n<b>Draw date:</b> {html.escape(when)}\n"
-          f"<b>Est. Group 1 (grand) prize:</b> {html.escape(prize)}")
+    if nxt is None:  # right after a TOTO draw, before Singapore Pools publishes the next estimate
+        slack = ":8ball: *Next TOTO draw:* date and estimated prize not published yet"
+        tg = "🎱 <b>Next TOTO draw:</b> date and estimated prize not published yet"
+    else:
+        prize = f"${nxt.est_jackpot:,}" if nxt.est_jackpot else (nxt.raw_jackpot or "n/a")
+        when = f"{nxt.draw_date:%a, %d %b %Y}, 6.30pm"
+        slack = f":8ball: *TOTO draw coming up*\n*Draw date:* {when}\n*Est. Group 1 (grand) prize:* {prize}"
+        tg = (f"🎱 <b>TOTO draw coming up</b>\n<b>Draw date:</b> {html.escape(when)}\n"
+              f"<b>Est. Group 1 (grand) prize:</b> {html.escape(prize)}")
     if sets:
         nums = lambda s: " ".join(f"{n:02d}" for n in s["numbers"])
         slack += "\n\n*Picks for this draw*\n" + "\n".join(

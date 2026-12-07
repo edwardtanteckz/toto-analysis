@@ -3,10 +3,12 @@ name: Daily TOTO/4D job
 on:
   schedule:
     # GitHub often delays or drops runs at busy times (top/half of the hour), so use off-peak minutes
-    # plus a backup run. The job is idempotent and the alert is recorded once sent, so a second run
+    # plus a backup run. The job is idempotent and each alert is recorded once sent, so a second run
     # never sends a duplicate.
     - cron: "23 1 * * *"          # 09:23 Singapore (main run)
     - cron: "47 2 * * *"          # 10:47 Singapore (backup if the main run was skipped/late)
+    - cron: "7 14 * * *"          # 22:07 Singapore: post-draw results alert (draws are at 6.30pm)
+    - cron: "41 15 * * *"         # 23:41 Singapore (backup; each draw's results alert is sent once)
   workflow_dispatch:
     inputs:
       mode:
@@ -14,10 +16,10 @@ on:
         type: choice
         default: daily
         options:
-          - daily              # full job: update DB, picks, report, TOTO alert if due
+          - daily              # full job: update DB, picks, report, results alert for new draws
           - test-notification  # just send a test message to Telegram/Slack
-          - test-alert         # send the real TOTO alert now (not recorded as sent)
-          - dry-run-alert      # update + show the alert without sending it
+          - test-results-alert     # send the post-draw results alert for the latest draw now (not recorded)
+          - dry-run-results-alert  # update + show the latest results alert without sending it
 
 concurrency:
   group: daily-job
@@ -32,7 +34,7 @@ jobs:
     outputs:
       publish: ${{ steps.site.outcome == 'success' }}
     env:
-      TZ: Asia/Singapore          # date logic (alert day, next 4D draw) uses Singapore time
+      TZ: Asia/Singapore          # date logic (draw nights, next 4D draw) uses Singapore time
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}   # optional
@@ -51,22 +53,22 @@ jobs:
         if: inputs.mode == 'test-notification'
         run: python -m sgpools.notify --test
 
-      - name: Send the real TOTO alert now (test)
-        if: inputs.mode == 'test-alert'
-        run: python toto_alert.py --force
+      - name: Send the latest results alert now (test)
+        if: inputs.mode == 'test-results-alert'
+        run: python results_alert.py --latest --force
 
-      - name: Update DB and show alert (no send)
-        if: inputs.mode == 'dry-run-alert'
+      - name: Update DB and show results alert (no send)
+        if: inputs.mode == 'dry-run-results-alert'
         run: |
           python update_db.py
-          python toto_alert.py --dry-run
+          python results_alert.py --latest --dry-run
 
       - name: Daily job
         if: github.event_name == 'schedule' || inputs.mode == 'daily'
         run: python run_daily.py
 
       - name: Save DB and report to the repo
-        if: always() && (github.event_name == 'schedule' || inputs.mode == 'daily' || inputs.mode == 'dry-run-alert')
+        if: always() && (github.event_name == 'schedule' || inputs.mode == 'daily' || inputs.mode == 'dry-run-results-alert')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -78,7 +80,7 @@ jobs:
 
       - name: Prepare Pages site
         id: site
-        if: always() && hashFiles('reports/eda.html') != '' && (github.event_name == 'schedule' || inputs.mode == 'daily' || inputs.mode == 'dry-run-alert')
+        if: always() && hashFiles('reports/eda.html') != '' && (github.event_name == 'schedule' || inputs.mode == 'daily' || inputs.mode == 'dry-run-results-alert')
         run: |
           mkdir -p _site
           cp reports/eda.html _site/index.html
