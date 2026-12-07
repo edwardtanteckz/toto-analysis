@@ -369,7 +369,7 @@
   });
 
   // ================================================================ LUCK: stored picks vs actual draws
-  const LENS_COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)"];
+  const LENS_COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)"];
   function binomCdf(k, n, p) { // P(X <= k)
     if (k < 0) return 0;
     let pmf = Math.pow(1 - p, n), cdf = pmf;

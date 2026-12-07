@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate / show pre-draw picks (3 TOTO sets, 3 4D numbers).
+"""Generate / show pre-draw picks (5 TOTO sets, 5 4D numbers).
 
     python make_picks.py --show          # show picks for the next draws (creating them if missing)
     python make_picks.py --regenerate    # replace picks for the next draws with new ones

@@ -1,4 +1,4 @@
-"""Pre-draw number picks: 3 TOTO sets and 3 4D numbers per draw, each from a labelled lens.
+"""Pre-draw number picks: 5 TOTO sets and 5 4D numbers per draw, each from a labelled lens.
 
 Honest framing: draws are fair, so every TOTO set has the same 1 in 13,983,816 jackpot
 chance, and every 4D number has the same odds and fixed payout. The only lever analysis has
@@ -198,6 +198,17 @@ def _toto_sets(conn, draw_date: date, salt: int) -> list[dict]:
             break
     chosen.append(c)
 
+    # 4) most common: the 6 numbers drawn most often so far (ties -> lower number)
+    order = np.argsort(-counts, kind="stable")
+    common = sorted(int(i) + 1 for i in order[:6])
+    # 5) closest to the posterior mean: Dirichlet(1 + counts) mean = (1 + count) / (49 + total draws x 6),
+    #    the 6 highest means. With a flat prior this ranks numbers exactly like raw counts, so over the
+    #    same history it usually equals set 4 (it can differ only through ties).
+    post_mean = (1 + counts) / (49 + counts.sum())
+    pm = sorted(int(i) + 1 for i in np.argsort(-post_mean, kind="stable")[:6])
+    top_c = ", ".join(f"{n} ({int(counts[n - 1])}x)" for n in common)
+    exp_c = counts.sum() / 49
+
     return [
         {"lens": "Anti-popular", "numbers": chosen[0],
          "rationale": f"Numbers other players tend to avoid (from {src}). Same odds, but fewer people to share a win with."},
@@ -206,6 +217,14 @@ def _toto_sets(conn, draw_date: date, salt: int) -> list[dict]:
                       "Common shapes are common only because most combinations look like this."},
         {"lens": "Bayesian posterior", "numbers": chosen[2],
          "rationale": "Drawn from the posterior over number probabilities given past draws. The posterior is almost uniform, so this is close to random."},
+        {"lens": "Most common", "numbers": common,
+         "rationale": f"The 6 numbers drawn most often in {len(draws):,} 6/49 draws: {top_c}; a fair machine averages {exp_c:.0f} each. "
+                      "Past frequency doesn't change future odds."},
+        {"lens": "Posterior mean", "numbers": pm,
+         "rationale": f"The 6 numbers with the highest posterior mean probability (flat Dirichlet prior + all draws), "
+                      f"{min(post_mean[n - 1] for n in pm) * 6:.4f}–{max(post_mean[n - 1] for n in pm) * 6:.4f} per draw "
+                      f"vs 6/49 = {6 / 49:.4f} if fair. "
+                      "With a flat prior this ranks numbers like raw frequency, so it usually matches Most common."},
     ]
 
 
@@ -226,6 +245,31 @@ def _fourd_sets(conn, draw_date: date, salt: int) -> list[dict]:
         if n not in out:
             out.append(n)
             break
+    # 4) most common: the whole number that has won most often (any of the 23 prizes); ties -> most recent
+    freq: dict[str, list[int]] = {}
+    for i, d in enumerate(draws):
+        for _, num in d["numbers"]:
+            f = freq.setdefault(num, [0, 0])
+            f[0] += 1
+            f[1] = i
+    ranked = sorted(freq.items(), key=lambda kv: (-kv[1][0], -kv[1][1])) or [("0000", [0, 0])]
+    common, (common_n, _) = next(((k, v) for k, v in ranked if k not in out), ranked[0])
+    out.append(common)
+    # 5) closest to the posterior mean: per position, the digit with the highest posterior mean
+    #    (flat Dirichlet + counts). If taken, swap in the runner-up digit where the gap is smallest.
+    post = (1 + pos_counts) / (10 + pos_counts.sum(1, keepdims=True))
+    best = [int(np.argmax(post[p])) for p in range(4)]
+    pm = "".join(map(str, best))
+    if pm in out:
+        gaps = []
+        for p in range(4):
+            second = int(np.argsort(-post[p], kind="stable")[1])
+            gaps.append((post[p][best[p]] - post[p][second], p, second))
+        _, p, second = min(gaps)
+        best[p] = second
+        pm = "".join(map(str, best))
+    out.append(pm)
+    n_nums = sum(len(d["numbers"]) for d in draws)
     return [
         {"lens": "Most common pattern", "numbers": out[0],
          "rationale": "All four digits different, the most common pattern (50.4% of numbers). Every number still has the same odds."},
@@ -233,6 +277,13 @@ def _fourd_sets(conn, draw_date: date, salt: int) -> list[dict]:
          "rationale": "Each digit drawn from its position's posterior given past results. Posteriors are almost uniform."},
         {"lens": "Pure random", "numbers": out[2],
          "rationale": "Uniform 0000–9999. 4D pays fixed prizes, so no number is worth more than another."},
+        {"lens": "Most common", "numbers": out[3],
+         "rationale": f"The number that has won most often: {common_n} times among {n_nums:,} prize numbers in {len(draws):,} draws "
+                      f"(a fair machine averages {n_nums / 10_000:.1f}). Past frequency doesn't change future odds."},
+        {"lens": "Posterior mean", "numbers": out[4],
+         "rationale": "Each position's digit with the highest posterior mean probability (flat Dirichlet prior + all draws): "
+                      + ", ".join(f"pos {p + 1} '{out[4][p]}' {post[p][int(out[4][p])]:.4f}" for p in range(4))
+                      + " vs 0.1000 if fair."},
     ]
 
 
@@ -265,10 +316,25 @@ def get_picks(conn, game: str, draw_date: date) -> list[dict]:
 def ensure(conn, game: str, draw_date: date, regenerate: bool = False) -> bool:
     """Create picks for (game, draw_date) if missing. Returns True if new picks were written."""
     existing = get_picks(conn, game, draw_date)
+    gen = _toto_sets if game == "toto" else _fourd_sets
     if existing and not regenerate:
-        return False
+        # Picks made before a lens was added get the new lenses appended; the sets already
+        # published stay as they are. Never touch a draw that has been scored.
+        if any(r["result"] for r in existing):
+            return False
+        sets = gen(conn, draw_date, existing[0]["salt"])
+        have = {r["lens"] for r in existing}
+        new = [s for s in sets if s["lens"] not in have]
+        if not new:
+            return False
+        with conn:
+            conn.executemany(
+                "INSERT INTO picks (game, draw_date, set_no, lens, numbers, rationale, salt, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                [(game, draw_date.isoformat(), len(existing) + i, s["lens"], json.dumps(s["numbers"]), s["rationale"],
+                  existing[0]["salt"], db.now()) for i, s in enumerate(new, 1)])
+        return True
     salt = (max(r["salt"] for r in existing) + 1) if existing else 0
-    sets = _toto_sets(conn, draw_date, salt) if game == "toto" else _fourd_sets(conn, draw_date, salt)
+    sets = gen(conn, draw_date, salt)
     with conn:
         conn.execute("DELETE FROM picks WHERE game=? AND draw_date=?", (game, draw_date.isoformat()))
         conn.executemany(

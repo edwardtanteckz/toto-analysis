@@ -9,11 +9,14 @@ Exploratory analysis of Singapore Pools **TOTO** (6/49) and **4D** results:
     (TOTO numbers + how many each pick matched; 4D 1st/2nd/3rd, whether any pick hit any of the 23 prize
     numbers, and a link to the full results with starter + consolation), then the upcoming-draw content: next TOTO draw date, estimated Group 1 prize, and the picks for the next
     TOTO and 4D draws. (The old pre-draw TOTO alert, `toto_alert.py`, is no longer scheduled.)
-- **Pre-draw picks**: 3 TOTO sets and 3 4D numbers for every draw, shown at the top of each report tab
+- **Pre-draw picks**: 5 TOTO sets and 5 4D numbers for every draw, shown at the top of each report tab
   (and in the results alerts). Generated once per draw, then scored against the result:
   - TOTO: *Anti-popular* (avoids numbers other players favour, estimated from Singapore Pools winning-share
-    counts, so a win is shared with fewer people), *Typical profile*, *Bayesian posterior*.
-  - 4D: *Most common pattern*, *Bayesian digit posterior*, *Pure random*.
+    counts, so a win is shared with fewer people), *Typical profile*, *Bayesian posterior*, *Most common*
+    (the 6 most-drawn numbers since 6/49 began), *Posterior mean* (highest posterior-mean numbers; with a
+    flat prior this usually equals *Most common*).
+  - 4D: *Most common pattern*, *Bayesian digit posterior*, *Pure random*, *Most common* (the number that has
+    won most often since 2000, across all 23 prizes), *Posterior mean* (each position's highest-posterior-mean digit).
   - The odds are identical for every set: TOTO jackpot 1 in 13,983,816, 4D any prize 1 in 435 (Big bet).
   - **How lucky are the picks?** Every stored pick is compared with the actual draw: prizes won vs expected,
     luck percentile, matched numbers vs the exact expected distribution (4D: closest near-miss across all 23
