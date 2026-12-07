@@ -73,7 +73,7 @@ sqlite3 data/sgpools.db "SELECT draw_date, n1,n2,n3,n4,n5,n6, additional, group1
 
 ## Scheduling (GitHub Actions)
 
-The workflow runs daily at 09:23 and 22:07 Singapore, with backup runs at 10:47 and 23:41 (GitHub sometimes delays or skips scheduled runs). All are safe to run: each alert is recorded once sent. A results alert missed at night goes out with the next morning's run.
+The workflow runs daily at 09:23 and 22:07 Singapore, with backup runs at 10:47 and 23:41 (GitHub sometimes delays or skips scheduled runs). All are safe to run: each alert is recorded once sent. A draw's results alert is never sent before 10pm, even when GitHub starts a delayed morning run in the evening (this happens: morning runs have started as late as 8pm); one missed at night goes out with the next morning's run.
 After each run it commits `data/sgpools.db` and `reports/eda.html` back to `main`, so **`git pull` before
 looking at the report or running anything locally**. Download the latest report from the repo, or from
 the published page **https://edwardtanteckz.github.io/toto-analysis/** (GitHub Pages, updated by every daily run and linked from the TOTO alert).

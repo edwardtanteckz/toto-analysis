@@ -17,7 +17,7 @@ import html
 import json
 import logging
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 import toto_alert
 from analysis import picks
@@ -26,6 +26,7 @@ from sgpools import db, notify, scraper
 log = logging.getLogger("results_alert")
 
 LOOKBACK_DAYS = 1      # a missed 10pm run is caught up by the next morning's run, not later
+SEND_FROM = time(22, 0)  # tonight's results alert is never sent before 10pm Singapore time
 FOURD_ORDER = "CASE category WHEN 'first' THEN 1 WHEN 'second' THEN 2 WHEN 'third' THEN 3 WHEN 'starter' THEN 4 ELSE 5 END, position"
 CAT_LABEL = {"first": "1st prize", "second": "2nd prize", "third": "3rd prize", "starter": "Starter", "consolation": "Consolation"}
 
@@ -169,13 +170,21 @@ def build_message(conn, d: str, now: datetime) -> notify.Message | None:
     return notify.Message(slack=slack, telegram=tg)
 
 
-def pending_dates(conn, today: date) -> list[str]:
-    """Draw dates (TOTO or 4D) from the last LOOKBACK_DAYS that have results but no alert yet."""
+def pending_dates(conn, now: datetime) -> list[str]:
+    """Draw dates (TOTO or 4D) from the last LOOKBACK_DAYS that have results but no alert yet.
+
+    Tonight's draw is held until SEND_FROM (10pm), so the alert always arrives at the same time
+    even when GitHub starts a delayed morning run in the evening. Earlier dates are sent at once
+    (a missed 10pm alert goes out with the next morning's run)."""
+    today = now.date()
     since = (today - timedelta(days=LOOKBACK_DAYS)).isoformat()
     dates = {r[0] for t in ("toto_draws", "fourd_draws")
              for r in conn.execute(f"SELECT draw_date FROM {t} WHERE draw_date BETWEEN ? AND ?", (since, today.isoformat()))}
     sent = {r[0] for r in conn.execute("SELECT draw_date FROM result_alerts")}
-    return sorted(dates - sent)
+    held = {today.isoformat()} if now.time() < SEND_FROM else set()
+    if held & (dates - sent):
+        log.info("holding the results alert for tonight's draw until %s", SEND_FROM.strftime("%H:%M"))
+    return sorted(dates - sent - held)
 
 
 def run(dry_run: bool = False, force: bool = False, for_date: date | None = None, now: datetime | None = None) -> int:
@@ -184,7 +193,7 @@ def run(dry_run: bool = False, force: bool = False, for_date: date | None = None
     conn = db.connect()
     try:
         picks.score_past(conn)  # make sure tonight's picks are scored before reporting them
-        dates = [for_date.isoformat()] if for_date else pending_dates(conn, now.date())
+        dates = [for_date.isoformat()] if for_date else pending_dates(conn, now)
         n = 0
         for d in dates:
             msg = build_message(conn, d, now)
