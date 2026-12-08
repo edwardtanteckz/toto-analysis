@@ -10,10 +10,10 @@
   const intTicks = (lo, hi, step) => { const o = []; for (let v = lo; v <= hi; v += step) o.push({ v, label: String(v) }); return o; };
   const BAR_R = 4;
 
-  $("meta").textContent =
-    `TOTO ${T.first_date} → ${T.last_date} · 4D ${F.first_date} → ${F.last_date} · ${fmt(DATA.mc_sims)} Monte Carlo simulations`;
+  const sgDate = (iso, opts) => new Date(iso + "T12:00:00+08:00").toLocaleDateString("en-SG",
+    { timeZone: "Asia/Singapore", day: "numeric", month: "short", ...opts });
 
-  // ---------------- theme + tabs
+  // ---------------- theme: follows the system until toggled (not remembered, so a reload follows the system again)
   $("theme").addEventListener("click", () => {
     const root = document.documentElement;
     const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
@@ -21,14 +21,55 @@
     W.renderAll();
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => W.renderAll());
-  document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", x === b));
-    $("tab-toto").hidden = b.dataset.tab !== "toto";
-    $("tab-fourd").hidden = b.dataset.tab !== "fourd";
+
+  // ---------------- game tabs: open on whichever draw comes next
+  const tabs = [...document.querySelectorAll(".seg .tab")];
+  function selectTab(name, focus) {
+    tabs.forEach((b) => {
+      const on = b.dataset.tab === name;
+      b.setAttribute("aria-selected", on);
+      b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    });
+    $("tab-toto").hidden = name !== "toto";
+    $("tab-fourd").hidden = name !== "fourd";
     W.renderAll();
-  }));
+  }
+  tabs.forEach((b, i) => {
+    b.addEventListener("click", () => selectTab(b.dataset.tab));
+    b.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      selectTab(tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length].dataset.tab, true);
+    });
+  });
+
+  // Next draw per game: the picks' draw date if it is still ahead (6.30pm SGT), else the next regular
+  // draw day (TOTO Mon/Thu, 4D Wed/Sat/Sun), in case the page is opened after a draw but before a rebuild.
+  const DRAW_DAYS = { toto: [1, 4], fourd: [0, 3, 6] };
+  const drawAt = (iso) => Date.parse(iso + "T18:30:00+08:00");
+  function nextDraw(game) {
+    const iso = DATA.picks[game] && DATA.picks[game].next && DATA.picks[game].next.date;
+    if (iso && drawAt(iso) > Date.now()) return iso;
+    for (let i = 0; i < 8; i++) {
+      const d = new Date(Date.now() + 8 * 3600e3 + i * 86400e3);  // Singapore wall-clock date
+      const day = d.toISOString().slice(0, 10);
+      if (DRAW_DAYS[game].includes(d.getUTCDay()) && drawAt(day) > Date.now()) return day;
+    }
+    return null;
+  }
+  const next = { toto: nextDraw("toto"), fourd: nextDraw("fourd") };
+  const upcoming = !next.fourd || (next.toto && next.toto <= next.fourd) ? "toto" : "fourd";
+  ["toto", "fourd"].forEach((g) => {
+    const el = $("next-" + g), btn = $("nav-" + g);
+    el.textContent = next[g] ? sgDate(next[g], { weekday: "short" }).replace(",", "") : "";
+    btn.classList.toggle("is-next", g === upcoming);
+    btn.title = next[g] ? `${g === upcoming ? "Next draw" : "Following draw"}: ${sgDate(next[g], { weekday: "long", year: "numeric" })}, 6.30pm` : "";
+  });
+
   if (!W.supported()) $("nogl").hidden = false;
-  if (location.hash === "#4d") document.querySelector('.tab[data-tab="fourd"]').click();
+  const fromHash = { "#4d": "fourd", "#toto": "toto" }[location.hash.toLowerCase()];
+  selectTab(fromHash || upcoming);
 
   // ---------------- shared builders
   function histSpec(hist, observed, title) {
@@ -306,9 +347,6 @@
     const cls = win ? (win.includes(n) ? " hit" : n === add ? " hit-add" : "") : "";
     return `<span class="ball${big ? " big" : ""}${cls}">${n}</span>`;
   }).join("")}</span>`;
-  const recordLine = (r, game) => r.sets
-    ? `<p class="muted">Track record since ${r.since}: ${r.prizes} prize${r.prizes === 1 ? "" : "s"} from ${r.sets} ${game === "toto" ? "sets" : "numbers"}. Random tickets would expect ${fmt(r.expected, 2)}.</p>`
-    : `<p class="muted">Track record starts once the first picked draw has a result.</p>`;
 
   function renderPicks(game, P, prefix) {
     const isToto = game === "toto";
@@ -320,9 +358,6 @@
         <div><span class="lens">${s.lens}</span>${isToto ? totoBalls(s.numbers, true) : `<span class="digits">${s.numbers}</span>`}</div>
         <div class="why">${s.rationale}</div></div>`).join("");
     }
-    $(prefix + "p-odds").innerHTML = isToto
-      ? `Odds per set: jackpot <b>1 in ${fmt(PK.toto_odds)}</b> · any prize 1 in ${fmt(1 / PK.p_toto_any)}. Identical for every set; past draws don't change them.`
-      : `Odds per number (Big bet): any prize <b>1 in ${fmt(1 / PK.p_4d_any)}</b> · 1st prize 1 in 10,000. Identical for every number.`;
 
     const L = P.last;
     let body;
@@ -337,7 +372,13 @@
         `<div style="margin-top:6px"><span class="digits" style="font-size:18px">${s.numbers}</span>
           <span class="prize-tag${s.prize ? " won" : ""}">${s.prize ? "won: " + s.prize : "no prize"}</span></div>`).join("");
     }
-    $(prefix + "l-body").innerHTML = body + recordLine(P.record, game);
+    if (L && L.draw && L.sets[0] && L.sets[0].result && L.sets[0].result.draw_no) {
+      // Singapore Pools result page for one draw: query string is base64("DrawNumber=<n>")
+      const page = isToto ? "sr/Pages/toto_results.aspx" : "Pages/4d_results.aspx";
+      const url = `https://www.singaporepools.com.sg/en/product/${page}?sppl=` + btoa("DrawNumber=" + L.sets[0].result.draw_no);
+      body += `<p class="result-link"><a href="${url}" target="_blank" rel="noopener">Result</a></p>`;
+    }
+    $(prefix + "l-body").innerHTML = body;
   }
   renderPicks("toto", PK.toto, "t");
   renderPicks("fourd", PK.fourd, "f");
