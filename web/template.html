@@ -87,8 +87,6 @@ h3 { font-size: 13px; margin: 0 0 4px; color: var(--text-2); font-weight: 600; }
 .c12 { grid-column: span 12; } .c8 { grid-column: span 8; } .c6 { grid-column: span 6; } .c4 { grid-column: span 4; } .c3 { grid-column: span 3; }
 @media (max-width: 860px) { .c8, .c6, .c4 { grid-column: span 12; } .c3 { grid-column: span 6; } }
 .card-head { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
-.kpi .v { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.kpi .l { color: var(--text-2); font-size: 12px; }
 .chart canvas { display: block; width: 100%; touch-action: pan-y; }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; font-size: 12px; color: var(--text-2); }
 .lg { display: inline-flex; align-items: center; gap: 6px; }
@@ -137,6 +135,11 @@ tbody tr.clickable { cursor: pointer; }
 @media (max-width: 860px) { .luck-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .luck-tiles .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .luck-tiles .l { font-size: 12px; color: var(--text-2); }
+.year-top { max-height: 560px; overflow-y: auto; }
+.year-top td { white-space: nowrap; }
+.year-top .x { color: var(--text-2); font-size: 12px; margin-left: 3px; }
+.year-top .tied { color: var(--text-3); font-size: 11px; }
+table .digits { font-size: 15px; letter-spacing: 0.12em; }
 .luck-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 @media (max-width: 860px) { .luck-grid { grid-template-columns: minmax(0, 1fr); } }
 .history td .balls { gap: 3px; }
@@ -204,11 +207,6 @@ tbody tr.clickable { cursor: pointer; }
       <h3 style="margin-top:14px">Picks vs actual draw</h3>
       <div class="table-scroll"><table class="history" id="tk-table"></table></div>
     </div>
-    <div class="card c3 kpi"><div class="v" id="t-kpi-draws"></div><div class="l">draws analysed</div></div>
-    <div class="card c3 kpi"><div class="v" id="t-kpi-tests"></div><div class="l">randomness tests consistent with fair</div></div>
-    <div class="card c3 kpi"><div class="v" id="t-kpi-bf"></div><div class="l">Bayes factor favouring a fair machine (α=1)</div></div>
-    <div class="card c3 kpi"><div class="v" id="t-kpi-pany"></div><div class="l" id="t-kpi-pany-l"></div></div>
-
     <div class="card c12">
       <div class="card-head">
         <div><h2>How often each number was drawn</h2>
@@ -216,6 +214,23 @@ tbody tr.clickable { cursor: pointer; }
         <label class="muted">Window <select id="t-window"></select></label>
       </div>
       <div class="chart" id="c-freq"></div>
+    </div>
+
+    <div class="card c12">
+      <h2 id="t-yr-title">This year</h2>
+      <p class="sub" id="t-yr-note"></p>
+      <div class="chart" id="c-tyr"></div>
+    </div>
+    <div class="card c8">
+      <div class="card-head"><div><h2>Same month, year by year</h2>
+        <p class="sub">How often each number came out in the chosen month of every year, vs what a fair draw would give for that many draws. Red = more, blue = fewer. Hover a cell for the count.</p></div>
+        <label class="muted">Month <select id="t-month"></select></label></div>
+      <div class="chart" id="c-tmonth"></div>
+    </div>
+    <div class="card c4">
+      <h2>Top 3 most drawn numbers each year</h2>
+      <p class="sub">Winning numbers (excl. additional). ×n = times drawn that year.</p>
+      <div class="table-scroll year-top"><table id="t-yeartop"></table></div>
     </div>
 
     <div class="card c12">
@@ -305,10 +320,6 @@ tbody tr.clickable { cursor: pointer; }
       <h3 style="margin-top:14px">Picks vs actual draw</h3>
       <div class="table-scroll"><table class="history" id="fk-table"></table></div>
     </div>
-    <div class="card c3 kpi"><div class="v" id="f-kpi-draws"></div><div class="l">draws analysed</div></div>
-    <div class="card c3 kpi"><div class="v" id="f-kpi-nums"></div><div class="l">winning numbers (23 per draw)</div></div>
-    <div class="card c3 kpi"><div class="v" id="f-kpi-tests"></div><div class="l">randomness tests consistent with fair</div></div>
-    <div class="card c3 kpi"><div class="v" id="f-kpi-bf"></div><div class="l">min Bayes factor favouring fair digits, across 4 positions</div></div>
 
     <div class="card c6">
       <h2>Digit frequency by position</h2>
@@ -319,6 +330,28 @@ tbody tr.clickable { cursor: pointer; }
       <h2>Is any digit biased? (Bayesian, per position)</h2>
       <p class="sub">Posterior probability of each digit with 95% credible interval. Dashed line = fair (0.10).</p>
       <div class="chart" id="c-fbayes"></div>
+    </div>
+
+    <div class="card c6">
+      <h2 id="f-yr-title">This year: digit frequency by position</h2>
+      <p class="sub" id="f-yr-note"></p>
+      <div class="chart" id="c-fyr"></div>
+    </div>
+    <div class="card c6">
+      <h2 id="f-yrtop-title">Most repeated numbers this year</h2>
+      <p class="sub" id="f-yrtop-note"></p>
+      <table id="f-yrtop"></table>
+    </div>
+    <div class="card c8">
+      <div class="card-head"><div><h2>Same month, year by year</h2>
+        <p class="sub">Digit frequency in each position for the chosen month of every year, vs fair. Red = more, blue = fewer. Hover a cell for the count.</p></div>
+        <label class="muted">Month <select id="f-month"></select></label></div>
+      <div class="chart" id="c-fmonth"></div>
+    </div>
+    <div class="card c4">
+      <h2>Top 3 most repeated numbers each year</h2>
+      <p class="sub">All 23 winning numbers per draw. ×n = times won that year.</p>
+      <div class="table-scroll year-top"><table id="f-yeartop"></table></div>
     </div>
 
     <div class="card c8">
@@ -349,7 +382,7 @@ tbody tr.clickable { cursor: pointer; }
       <table id="f-repeats"></table>
     </div>
     <div class="card c6">
-      <h2>Recent 1st prizes</h2>
+      <h2>Recent top 3 prizes</h2>
       <div class="table-scroll"><table id="f-recent"></table></div>
     </div>
   </section>

@@ -152,14 +152,44 @@
     };
   }
 
+  // ---------------- time slices (this year / same month across years / top 3 per year)
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function monthSelect(el, lastIso) {
+    el.innerHTML = MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("");
+    el.value = String(Number(lastIso.slice(5, 7)));
+  }
+  // top-k of a {key: count} map, ties broken by key; tied_more = others sharing the k-th count
+  function topCounts(counts, k) {
+    const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1] || Number(a[0]) - Number(b[0]));
+    const top = ranked.slice(0, k), cut = top.length ? top[top.length - 1][1] : 0;
+    return { top: top.map(([number, count]) => ({ number, count })), tied_more: ranked.slice(k).filter((r) => r[1] === cut).length };
+  }
+  function yearTopTable(el, rows, cell) {
+    el.innerHTML = `<thead><tr><th>Year</th><th class="num">Draws</th><th>#1</th><th>#2</th><th>#3</th></tr></thead><tbody>` +
+      rows.slice().reverse().map((r) => `<tr><td>${r.year}</td><td class="num">${fmt(r.draws)}</td>` +
+        [0, 1, 2].map((i) => `<td>${r.top[i] ? cell(r.top[i].number) + `<span class="x">×${r.top[i].count}</span>` : "–"}` +
+          (i === 2 && r.tied_more ? `<div class="tied">+${r.tied_more} tied</div>` : "") + "</td>").join("") + "</tr>").join("") + "</tbody>";
+  }
+  // rows = years, cells coloured by z-score vs fair expectation
+  function yearHeat(years, cols, cellFn, xTicks, opts) {
+    const items = [];
+    years.forEach((y, r) => cols.forEach((x) => {
+      const c = cellFn(y, x);
+      if (!c || !c.draws) return;
+      const z = (c.count - c.exp) / Math.sqrt(c.exp * (opts.varFactor || 1));
+      items.push({ x0: x - 0.46, x1: x + 0.46, y0: r - 0.44, y1: r + 0.44, color: W.diverging(z / 3), round: 2,
+        tip: `<b>${opts.tipLabel(y, x)}</b><br>${fmt(c.count)}× in ${c.draws} draw${c.draws === 1 ? "" : "s"} (expected ${fmt(c.exp, 1)})<br>z = ${fmt(z, 2)}` });
+    }));
+    return {
+      x: [cols[0] - 0.6, cols[cols.length - 1] + 0.6], y: [years.length - 0.5, -0.5],
+      height: Math.max(160, years.length * (opts.rowH || 22) + 44), pad: { l: 44 },
+      xTicks, yLeftLabels: years.map((y, r) => ({ v: r, label: String(y) })), xTitle: opts.xTitle,
+      marks: [{ type: "rect", items }], aria: opts.aria,
+      legend: [{ label: "fewer than fair", color: "var(--div-neg)" }, { label: "as expected", color: "var(--div-mid)" }, { label: "more than fair", color: "var(--div-pos)" }],
+    };
+  }
+
   // ================================================================ TOTO
-  const passT = T.tests.filter((t) => t.q_bh >= 0.05).length;
-  $("t-kpi-draws").textContent = fmt(T.n_draws);
-  $("t-kpi-tests").textContent = `${passT} / ${T.tests.length}`;
-  const bf1 = T.bayes.bayes_factors[0].log10_bf_fair;
-  $("t-kpi-bf").textContent = bf1 > 6 ? `10^${fmt(bf1, 0)} : 1` : `${fmt(Math.pow(10, bf1), bf1 > 2 ? 0 : 1)} : 1`;
-  $("t-kpi-pany").textContent = `${T.bayes.n_confident_over + T.bayes.n_confident_under} / 49`;
-  $("t-kpi-pany-l").textContent = `numbers confidently biased (≥95% posterior of being ≥10% over/under fair). Fair machines show ~${fmt(T.bayes.confident_null_mean, 1)} by chance.`;
   $("t-bf-note").innerHTML = "Bayes factor (fair : biased) by prior concentration α — smaller α = prior expects stronger bias: " +
     T.bayes.bayes_factors.map((b) => `α=${b.alpha}: 10<sup>${fmt(b.log10_bf_fair, 1)}</sup>`).join(" · ") +
     `. Above 1 favours a fair machine. Treats each ball as an independent categorical draw (standard approximation; real draws are without replacement within a draw).`;
@@ -194,6 +224,61 @@
     };
   });
   sel.addEventListener("change", () => freqChart.render());
+
+  // TOTO by year / month, from the full draw list
+  const tYear = {}, tMonth = {};  // year -> {draws, counts}, "y-m" -> {draws, counts}
+  T.draws.forEach((d) => {
+    const y = Number(d.date.slice(0, 4)), m = Number(d.date.slice(5, 7));
+    for (const [map, key] of [[tYear, y], [tMonth, y + "-" + m]]) {
+      const c = map[key] || (map[key] = { draws: 0, counts: new Array(50).fill(0) });
+      c.draws++;
+      d.nums.forEach((n) => c.counts[n]++);
+    }
+  });
+  const totoCounts = (c) => Object.fromEntries(c.counts.map((v, n) => [n, v]).slice(1));
+  const tYears = Object.keys(tYear).map(Number).sort((a, b) => a - b);
+  const thisYear = tYears[tYears.length - 1], tNow = tYear[thisYear];
+  const tNowTop = topCounts(totoCounts(tNow), 3);
+  const tExpNow = tNow.draws * 6 / 49;
+  $("t-yr-title").textContent = `This year (${thisYear}): how often each number was drawn`;
+  $("t-yr-note").innerHTML = `${fmt(tNow.draws)} draws so far; a fair draw gives each number ${fmt(tExpNow, 1)} on average. ` +
+    `Most drawn: ${tNowTop.top.map((t) => `<b>${t.number}</b> (${t.count}×)`).join(", ")}${tNowTop.tied_more ? `, with ${tNowTop.tied_more} more tied` : ""}.`;
+  W.chart($("c-tyr"), () => {
+    const topSet = new Set(tNowTop.top.map((t) => Number(t.number)));
+    const obs = tNow.counts.slice(1), max = Math.max(...obs, tExpNow) * 1.12;
+    return {
+      x: [0.4, 49.6], y: [0, max], height: 260, aria: `Bar chart of TOTO number frequency in ${thisYear}`,
+      xTicks: intTicks(1, 49, 1).filter((t) => t.v === 1 || t.v % 4 === 0 || t.v === 49), yTicks: W.niceTicks(0, max, 4),
+      xTitle: "number", yTitle: "times drawn",
+      marks: [
+        { type: "hline", y: tExpNow, color: "var(--text-2)", dash: true, width: 1.5 },
+        { type: "rect", round: BAR_R, hitBand: true, items: obs.map((c, i) => ({
+          x0: i + 1 - 0.36, x1: i + 1 + 0.36, y0: 0, y1: c, color: topSet.has(i + 1) ? "var(--series-2)" : "var(--series-1)",
+          tip: `<b>Number ${i + 1}</b><br>Drawn ${c}× in ${thisYear} (fair average ${fmt(tExpNow, 1)})`,
+        })) },
+      ],
+      legend: [{ label: "top 3 this year", color: "var(--series-2)" }, { label: "other numbers", color: "var(--series-1)" },
+        { label: "fair average", color: "var(--text-2)", kind: "dash" }],
+    };
+  });
+
+  const tMonthSel = $("t-month");
+  monthSelect(tMonthSel, T.last_date);
+  const tMonthChart = W.chart($("c-tmonth"), () => {
+    const m = Number(tMonthSel.value);
+    const years = tYears.filter((y) => tMonth[y + "-" + m]);
+    return yearHeat(years, intTicks(1, 49, 1).map((t) => t.v), (y, n) => {
+      const c = tMonth[y + "-" + m];
+      return c && { draws: c.draws, count: c.counts[n], exp: c.draws * 6 / 49 };
+    }, intTicks(1, 49, 1).filter((t) => t.v === 1 || t.v % 4 === 0 || t.v === 49), {
+      xTitle: "number", rowH: 22, aria: `Heatmap of TOTO numbers drawn in ${MONTHS[m - 1]} of each year`,
+      tipLabel: (y, n) => `Number ${n} · ${MONTHS[m - 1].slice(0, 3)} ${y}`,
+    });
+  });
+  tMonthSel.addEventListener("change", () => tMonthChart.render());
+
+  yearTopTable($("t-yeartop"), tYears.map((y) => ({ year: y, draws: tYear[y].draws, ...topCounts(totoCounts(tYear[y]), 3) })),
+    (n) => `<span class="ball">${n}</span>`);
 
   // bayes
   W.chart($("c-bayes"), () => {
@@ -283,19 +368,12 @@
       <td><span class="ball add">${d.add}</span></td><td class="num">${money(d.g1)}</td></tr>`).join("") + "</tbody>";
 
   // ================================================================ 4D
-  const passF = F.tests.filter((t) => t.q_bh >= 0.05).length;
-  $("f-kpi-draws").textContent = fmt(F.n_draws);
-  $("f-kpi-nums").textContent = fmt(F.n_numbers);
-  $("f-kpi-tests").textContent = `${passF} / ${F.tests.length}`;
-  const minBf = Math.min(...F.bayes.map((b) => b.bayes_factors[0].log10_bf_fair));
-  $("f-kpi-bf").textContent = minBf > 6 ? `10^${fmt(minBf, 0)} : 1` : `${fmt(Math.pow(10, minBf), minBf > 2 ? 0 : 1)} : 1`;
-
-  W.chart($("c-heat"), () => {
+  const posHeat = (posCounts, expected) => {
     const items = [];
-    F.pos_counts.forEach((row, p) => row.forEach((c, d) => {
-      const z = (c - F.expected) / Math.sqrt(F.expected * 0.9);
+    posCounts.forEach((row, p) => row.forEach((c, d) => {
+      const z = (c - expected) / Math.sqrt(expected * 0.9);
       items.push({ x0: d - 0.48, x1: d + 0.48, y0: p - 0.46, y1: p + 0.46, color: W.diverging(z / 3), round: 3,
-        tip: `<b>Position ${p + 1}, digit ${d}</b><br>${fmt(c)} times (expected ${fmt(F.expected, 1)})<br>z = ${fmt(z, 2)}` });
+        tip: `<b>Position ${p + 1}, digit ${d}</b><br>${fmt(c)} times (expected ${fmt(expected, 1)})<br>z = ${fmt(z, 2)}` });
     }));
     return {
       x: [-0.5, 9.5], y: [3.5, -0.5], height: 220, pad: { l: 52 },
@@ -303,7 +381,44 @@
       marks: [{ type: "rect", items }],
       legend: [{ label: "fewer", color: "var(--div-neg)" }, { label: "as expected", color: "var(--div-mid)" }, { label: "more", color: "var(--div-pos)" }],
     };
+  };
+  W.chart($("c-heat"), () => posHeat(F.pos_counts, F.expected));
+
+  // 4D this year / same month / top 3 per year
+  const fYear = F.this_year.year;
+  const fNowCells = F.by_month.filter((c) => c.y === fYear);
+  const fNowPos = [0, 1, 2, 3].map((p) => new Array(10).fill(0).map((_, d) => fNowCells.reduce((a, c) => a + c.pos[p][d], 0)));
+  const fNowNums = fNowPos[0].reduce((a, v) => a + v, 0);
+  $("f-yr-title").textContent = `This year (${fYear}): digit frequency by position`;
+  $("f-yr-note").textContent = `${fmt(F.this_year.draws)} draws, ${fmt(fNowNums)} winning numbers so far. Deviation from the expected ${fmt(fNowNums / 10, 1)} per cell. Blue = fewer, red = more.`;
+  W.chart($("c-fyr"), () => posHeat(fNowPos, fNowNums / 10));
+  $("f-yrtop-title").textContent = `Most repeated numbers this year (${fYear})`;
+  $("f-yrtop-note").textContent = `Across all 23 winning numbers of ${fmt(F.this_year.draws)} draws.` +
+    (F.this_year.tied_more ? ` ${fmt(F.this_year.tied_more)} more numbers tie with the last one listed.` : "");
+  $("f-yrtop").innerHTML = `<thead><tr><th>Number</th><th class="num">Times won this year</th></tr></thead><tbody>` +
+    F.this_year.top.map((r) => `<tr><td><span class="digits">${r.number}</span></td><td class="num">${r.count}</td></tr>`).join("") + "</tbody>";
+
+  const fMonthSel = $("f-month");
+  monthSelect(fMonthSel, F.last_date);
+  const fCell = {};
+  F.by_month.forEach((c) => { fCell[c.y + "-" + c.m] = c; });
+  const fYears = [...new Set(F.by_month.map((c) => c.y))].sort((a, b) => a - b);
+  const fCols = [];
+  for (let p = 0; p < 4; p++) for (let d = 0; d < 10; d++) fCols.push(p * 11 + d);
+  const fMonthChart = W.chart($("c-fmonth"), () => {
+    const m = Number(fMonthSel.value);
+    const years = fYears.filter((y) => fCell[y + "-" + m]);
+    return yearHeat(years, fCols, (y, x) => {
+      const c = fCell[y + "-" + m], p = Math.floor(x / 11), d = x % 11;
+      return c && { draws: c.draws, count: c.pos[p][d], exp: c.pos[p].reduce((a, v) => a + v, 0) / 10 };
+    }, [0, 1, 2, 3].map((p) => ({ v: p * 11 + 4.5, label: `Position ${p + 1} (0–9)` })), {
+      rowH: 16, varFactor: 0.9, aria: `Heatmap of 4D digits by position in ${MONTHS[m - 1]} of each year`,
+      tipLabel: (y, x) => `Position ${Math.floor(x / 11) + 1}, digit ${x % 11} · ${MONTHS[m - 1].slice(0, 3)} ${y}`,
+    });
   });
+  fMonthSel.addEventListener("change", () => fMonthChart.render());
+
+  yearTopTable($("f-yeartop"), F.by_year, (n) => `<span class="digits">${n}</span>`);
 
   W.chart($("c-fbayes"), () => {
     const all = F.bayes.flatMap((b) => b.per);
@@ -337,8 +452,9 @@
   $("f-rep-note").textContent = `${fmt(F.repeats.distinct_repeated)} distinct numbers won more than once across ${fmt(F.n_draws)} draws. With 23 winners a draw out of 10,000, repeats are expected.`;
   $("f-repeats").innerHTML = `<thead><tr><th>Number</th><th class="num">Times won (any prize)</th></tr></thead><tbody>` +
     F.repeats.top.map((r) => `<tr><td>${r.number}</td><td class="num">${r.count}</td></tr>`).join("") + "</tbody>";
-  $("f-recent").innerHTML = `<thead><tr><th>Draw</th><th>Date</th><th>1st prize</th></tr></thead><tbody>` +
-    F.draws.slice(-12).reverse().map((d) => `<tr><td>${d.no}</td><td>${d.date}</td><td>${d.first || "–"}</td></tr>`).join("") + "</tbody>";
+  $("f-recent").innerHTML = `<thead><tr><th>Draw</th><th>Date</th><th>1st</th><th>2nd</th><th>3rd</th></tr></thead><tbody>` +
+    F.draws.slice(-12).reverse().map((d) => `<tr><td>${d.no}</td><td>${d.date}</td>` +
+      ["first", "second", "third"].map((k) => `<td><span class="digits">${d[k] || "–"}</span></td>`).join("") + "</tr>").join("") + "</tbody>";
 
   // ================================================================ PICKS (top of each tab)
   const PK = DATA.picks;

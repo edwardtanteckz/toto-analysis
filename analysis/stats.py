@@ -11,6 +11,7 @@ Three lenses, all computed on the same data:
 from __future__ import annotations
 
 import sqlite3
+from collections import Counter
 from math import comb
 
 import numpy as np
@@ -444,6 +445,38 @@ def analyse_fourd(draws: list[dict], sims: int = MC_SIMS) -> dict:
         "tests": tests,
         "null": {"pos_chi2": histogram(sim_chi2, 40), "max_dev": histogram(sim_dig, 40), "repeats": histogram(sim_rep, 40)},
         "mc_sims": sims,
-        "draws": [{"no": d["draw_no"], "date": d["draw_date"], "first": first_n} for d, first_n in
-                  zip(draws, [next((n for c, n in d["numbers"] if c == "first"), None) for d in draws])],
+        "draws": [{"no": d["draw_no"], "date": d["draw_date"],
+                   **{c: next((n for cat, n in d["numbers"] if cat == c), None) for c in ("first", "second", "third")}}
+                  for d in draws],
+        **_fourd_by_time(draws),
     }
+
+
+def _top_counts(counter: Counter, k: int) -> dict:
+    """Top-k by count (ties broken by the number itself), plus how many more share the k-th count."""
+    ranked = sorted(counter.items(), key=lambda t: (-t[1], t[0]))
+    top = ranked[:k]
+    cut = top[-1][1] if top else 0
+    return {"top": [{"number": str(n), "count": int(c)} for n, c in top],
+            "tied_more": sum(1 for _, c in ranked[k:] if c == cut)}
+
+
+def _fourd_by_time(draws: list[dict]) -> dict:
+    """Per year-month digit counts by position, and the most repeated numbers per year."""
+    months: dict[tuple[int, int], dict] = {}
+    years: dict[int, Counter] = {}
+    ydraws: Counter = Counter()
+    for d in draws:
+        y, m = int(d["draw_date"][:4]), int(d["draw_date"][5:7])
+        cell = months.setdefault((y, m), {"y": y, "m": m, "draws": 0, "pos": [[0] * 10 for _ in range(4)]})
+        cell["draws"] += 1
+        ydraws[y] += 1
+        cnt = years.setdefault(y, Counter())
+        for _, n in d["numbers"]:
+            cnt[n] += 1
+            for p, ch in enumerate(n):
+                cell["pos"][p][int(ch)] += 1
+    by_year = [{"year": y, "draws": ydraws[y], **_top_counts(years[y], 3)} for y in sorted(years)]
+    cur = max(years) if years else None
+    return {"by_month": [months[k] for k in sorted(months)], "by_year": by_year,
+            "this_year": {"year": cur, "draws": ydraws[cur], **_top_counts(years[cur], 10)} if cur else None}
