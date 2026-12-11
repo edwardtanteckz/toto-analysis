@@ -142,6 +142,7 @@
     render() {
       if (!this.el.clientWidth || !initGL()) return;
       const spec = (this.spec = this.specFn());
+      if (!spec) return;
       const L = (this.L = this.layout(spec));
       const dpr = window.devicePixelRatio || 1;
       const W = Math.round(L.w * dpr), H = Math.round(L.h * dpr);

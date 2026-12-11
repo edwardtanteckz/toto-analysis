@@ -9,6 +9,11 @@ on:
     - cron: "47 2 * * *"          # 10:47 Singapore (backup if the main run was skipped/late)
     - cron: "7 14 * * *"          # 22:07 Singapore: post-draw results alert (draws are at 6.30pm)
     - cron: "41 15 * * *"         # 23:41 Singapore (backup; each draw's results alert is sent once)
+  push:
+    # A report rebuilt and committed by hand is published straight away. The bot's own
+    # data-update commits are marked [skip ci], so they don't trigger this.
+    branches: [main]
+    paths: ["reports/eda.html"]
   workflow_dispatch:
     inputs:
       mode:
@@ -47,6 +52,7 @@ jobs:
           cache: pip
 
       - name: Install dependencies
+        if: github.event_name != 'push'
         run: pip install -r requirements.txt
 
       - name: Test notification
@@ -80,7 +86,7 @@ jobs:
 
       - name: Prepare Pages site
         id: site
-        if: always() && hashFiles('reports/eda.html') != '' && (github.event_name == 'schedule' || inputs.mode == 'daily' || inputs.mode == 'dry-run-results-alert')
+        if: always() && hashFiles('reports/eda.html') != '' && (github.event_name == 'schedule' || github.event_name == 'push' || inputs.mode == 'daily' || inputs.mode == 'dry-run-results-alert')
         run: |
           mkdir -p _site
           cp reports/eda.html _site/index.html

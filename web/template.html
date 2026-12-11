@@ -37,7 +37,9 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--surface-0); color: var(--text-1);
   font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
-.wrap { max-width: 1180px; margin: 0 auto; padding: 18px 16px 64px; }
+/* page shell: section rail on the left, content on the right */
+.shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: calc(100vh - 78px); }
+.wrap { width: 100%; max-width: 1180px; margin: 0 auto; padding: 20px 20px 64px; }
 h2 { font-size: 16px; margin: 0 0 2px; }
 h3 { font-size: 13px; margin: 0 0 4px; color: var(--text-2); font-weight: 600; }
 .sub { color: var(--text-2); font-size: 13px; margin: 0; }
@@ -77,15 +79,48 @@ h3 { font-size: 13px; margin: 0 0 4px; color: var(--text-2); font-weight: 600; }
   .theme-btn { height: 40px; padding: 0 8px; }
   .theme-btn .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .seg .tab, .theme-btn { transition: background-color .15s, color .15s; }
+/* ---------------- section rail (same flat, square language as the top nav) */
+.side { border-right: 1px solid var(--border); background: var(--surface-1);
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.side-in { position: sticky; top: 78px; display: flex; flex-direction: column; gap: 2px; padding: 16px 12px; }
+.stab { display: grid; gap: 1px; width: 100%; padding: 10px 12px 11px; border: 0; border-radius: 0; text-align: left;
+  background: transparent; color: var(--text-1); font: inherit; cursor: pointer; border-left: 3px solid transparent; }
+.stab:hover { background: var(--surface-0); }
+.stab[aria-selected="true"] { background: var(--text-1); color: var(--surface-1); border-left-color: var(--series-2); }
+.stab-name { font-size: 17px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.2; }
+.stab-sub { font-size: 12px; opacity: .7; line-height: 1.3; }
+/* ---------------- EDA filter */
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 16px; }
+.filter-label { font: 600 12px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); }
+.filter { display: flex; flex-wrap: wrap; border: 1.5px solid var(--text-1); }
+.filter button { padding: 7px 14px; border: 0; border-radius: 0; background: var(--surface-1); color: var(--text-1);
+  font: 500 14px/1.2 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: -0.01em; cursor: pointer; }
+.filter button + button { border-left: 1.5px solid var(--text-1); }
+.filter button:hover:not(:disabled) { background: var(--surface-0); }
+.filter button[aria-checked="true"] { background: var(--text-1); color: var(--surface-1); }
+.filter button:disabled { color: var(--text-3); cursor: not-allowed; }
+.scope-note { flex-basis: 100%; margin: 0; color: var(--text-2); font-size: 13px; }
+@media (max-width: 760px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .side { border-right: 0; border-bottom: 1px solid var(--border); }
+  .side-in { position: static; flex-direction: row; padding: 8px; }
+  .stab { flex: 1; padding: 8px 6px; text-align: center; border-left: 0; border-bottom: 3px solid transparent; }
+  .stab[aria-selected="true"] { border-bottom-color: var(--series-2); }
+  .stab-name { font-size: 14px; }
+  .stab-sub { display: none; }
+  .wrap { padding: 14px 12px 48px; }
+  .filter { width: 100%; }
+  .filter button { flex: 1; padding: 7px 6px; font-size: 13px; }
 }
-.btn, select { font: inherit; font-size: 13px; color: var(--text-1); background: var(--surface-1);
+@media (prefers-reduced-motion: no-preference) {
+  .seg .tab, .theme-btn, .stab, .filter button { transition: background-color .15s, color .15s; }
+}
+select { font: inherit; font-size: 13px; color: var(--text-1); background: var(--surface-1);
   border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
 .grid { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
 .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; min-width: 0; }
-.c12 { grid-column: span 12; } .c8 { grid-column: span 8; } .c6 { grid-column: span 6; } .c4 { grid-column: span 4; } .c3 { grid-column: span 3; }
-@media (max-width: 860px) { .c8, .c6, .c4 { grid-column: span 12; } .c3 { grid-column: span 6; } }
+.c12 { grid-column: span 12; } .c8 { grid-column: span 8; } .c6 { grid-column: span 6; } .c4 { grid-column: span 4; }
+@media (max-width: 980px) { .c8, .c6, .c4 { grid-column: span 12; } }
 .card-head { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
 .chart canvas { display: block; width: 100%; touch-action: pan-y; }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; font-size: 12px; color: var(--text-2); }
@@ -135,10 +170,10 @@ tbody tr.clickable { cursor: pointer; }
 @media (max-width: 860px) { .luck-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .luck-tiles .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .luck-tiles .l { font-size: 12px; color: var(--text-2); }
-.year-top { max-height: 560px; overflow-y: auto; }
-.year-top td { white-space: nowrap; }
-.year-top .x { color: var(--text-2); font-size: 12px; margin-left: 3px; }
-.year-top .tied { color: var(--text-3); font-size: 11px; }
+.period-top { max-height: 520px; overflow-y: auto; }
+.period-top td { white-space: nowrap; }
+.period-top .x { color: var(--text-2); font-size: 12px; margin-left: 3px; }
+.period-top .tied { color: var(--text-3); font-size: 11px; }
 table .digits { font-size: 15px; letter-spacing: 0.12em; }
 .luck-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 @media (max-width: 860px) { .luck-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -163,10 +198,10 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
       <span>Singapore Pools Analyzer</span>
     </a>
     <div class="seg" role="tablist" aria-label="Game">
-      <button class="tab" role="tab" id="nav-toto" aria-controls="tab-toto" aria-selected="true" data-tab="toto">
+      <button class="tab" role="tab" id="nav-toto" aria-selected="true" data-game="toto">
         <span class="tab-name">Toto (6/49)</span><span class="tab-next" id="next-toto"></span>
       </button>
-      <button class="tab" role="tab" id="nav-fourd" aria-controls="tab-fourd" aria-selected="false" tabindex="-1" data-tab="fourd">
+      <button class="tab" role="tab" id="nav-fourd" aria-selected="false" tabindex="-1" data-game="fourd">
         <span class="tab-name">4D</span><span class="tab-next" id="next-fourd"></span>
       </button>
     </div>
@@ -180,11 +215,34 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
     </button>
   </div>
 </nav>
-<div class="wrap">
+
+<div class="shell">
+<aside class="side">
+  <div class="side-in" role="tablist" aria-label="Section" aria-orientation="vertical">
+    <button class="stab" role="tab" id="sec-picks" data-sec="picks" aria-selected="true">
+      <span class="stab-name">Picks &amp; Results</span><span class="stab-sub">Next draw and the latest result</span></button>
+    <button class="stab" role="tab" id="sec-luck" data-sec="luck" aria-selected="false" tabindex="-1">
+      <span class="stab-name">Pick analysis</span><span class="stab-sub">How well the picks have done</span></button>
+    <button class="stab" role="tab" id="sec-eda" data-sec="eda" aria-selected="false" tabindex="-1">
+      <span class="stab-name">EDA</span><span class="stab-sub">Are the draws random?</span></button>
+  </div>
+</aside>
+
+<main class="wrap">
   <div id="nogl" class="nogl" hidden>WebGL is unavailable in this browser, so the charts can't render. Tables are still shown.</div>
 
-  <!-- ============================ TOTO ============================ -->
-  <section id="tab-toto" class="grid" role="tabpanel" aria-labelledby="nav-toto">
+  <div class="filter-bar" id="eda-filter" hidden>
+    <span class="filter-label" id="filter-label">Filter</span>
+    <div class="filter" role="radiogroup" aria-labelledby="filter-label">
+      <button type="button" role="radio" data-scope="year" aria-checked="false"></button>
+      <button type="button" role="radio" data-scope="all" aria-checked="true">All data</button>
+      <button type="button" role="radio" data-scope="month" aria-checked="false"></button>
+    </div>
+    <p class="scope-note" id="scope-note"></p>
+  </div>
+
+  <!-- ============================ TOTO · Picks & Results ============================ -->
+  <section class="grid" data-panel="toto/picks" role="tabpanel" aria-label="TOTO picks and results">
     <div class="card c8">
       <h2 id="tp-title">Picks for next draw</h2>
       <p class="sub">Five sets, each from a different lens. None can raise your chance of winning.</p>
@@ -194,6 +252,14 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
       <h2 id="tl-title">Last draw vs picks</h2>
       <div id="tl-body" class="explain"></div>
     </div>
+    <div class="card c12">
+      <h2>Recent draws</h2>
+      <div class="table-scroll"><table id="t-recent"></table></div>
+    </div>
+  </section>
+
+  <!-- ============================ TOTO · Pick analysis ============================ -->
+  <section class="grid" data-panel="toto/luck" role="tabpanel" aria-label="TOTO pick analysis" hidden>
     <div class="card c12">
       <h2>How lucky are the picks?</h2>
       <p class="sub">Every pick is stored before its draw and compared with the actual result. The record grows with each draw.</p>
@@ -208,6 +274,15 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
       <div class="table-scroll"><table class="history" id="tk-table"></table></div>
     </div>
     <div class="card c12">
+      <h2>Which numbers do other players pick? (estimated)</h2>
+      <p class="sub" id="t-pop-note"></p>
+      <div class="chart" id="c-pop"></div>
+    </div>
+  </section>
+
+  <!-- ============================ TOTO · EDA ============================ -->
+  <section class="grid" data-panel="toto/eda" role="tabpanel" aria-label="TOTO draw analysis" hidden>
+    <div class="card c12">
       <div class="card-head">
         <div><h2>How often each number was drawn</h2>
           <p class="sub">Winning numbers (excl. additional). Shaded band = 90% of fair simulations per number; dashed = 90% range for the hottest/coldest of 49.</p></div>
@@ -216,21 +291,15 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
       <div class="chart" id="c-freq"></div>
     </div>
 
-    <div class="card c12">
-      <h2 id="t-yr-title">This year</h2>
-      <p class="sub" id="t-yr-note"></p>
-      <div class="chart" id="c-tyr"></div>
-    </div>
     <div class="card c8">
-      <div class="card-head"><div><h2>Same month, year by year</h2>
-        <p class="sub">How often each number came out in the chosen month of every year, vs what a fair draw would give for that many draws. Red = more, blue = fewer. Hover a cell for the count.</p></div>
-        <label class="muted">Month <select id="t-month"></select></label></div>
-      <div class="chart" id="c-tmonth"></div>
+      <h2 id="t-period-title"></h2>
+      <p class="sub" id="t-period-note"></p>
+      <div class="chart" id="c-tperiod"></div>
     </div>
     <div class="card c4">
-      <h2>Top 3 most drawn numbers each year</h2>
-      <p class="sub">Winning numbers (excl. additional). ×n = times drawn that year.</p>
-      <div class="table-scroll year-top"><table id="t-yeartop"></table></div>
+      <h2 id="t-top-title"></h2>
+      <p class="sub">Winning numbers (excl. additional). ×n = times drawn.</p>
+      <div class="table-scroll period-top"><table id="t-top"></table></div>
     </div>
 
     <div class="card c12">
@@ -240,15 +309,9 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
       <p class="muted" id="t-bf-note"></p>
     </div>
 
-    <div class="card c12">
-      <h2>Which numbers do other players pick? (estimated)</h2>
-      <p class="sub" id="t-pop-note"></p>
-      <div class="chart" id="c-pop"></div>
-    </div>
-
     <div class="card c8">
-      <div class="card-head"><div><h2>Randomness tests</h2>
-        <p class="sub">p = Monte Carlo p-value where available (else classical). q = Benjamini–Hochberg adjusted across all tests. Click a row to see its null distribution.</p></div></div>
+      <h2>Randomness tests</h2>
+      <p class="sub">p = Monte Carlo p-value where available (else classical). q = Benjamini–Hochberg adjusted across all tests. Click a row to see its null distribution.</p>
       <div class="table-scroll"><table id="t-tests"></table></div>
     </div>
     <div class="card c4">
@@ -289,15 +352,10 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
       <p class="sub">Snowballs grow until someone wins Group 1.</p>
       <div class="chart" id="c-prize"></div>
     </div>
-
-    <div class="card c12">
-      <h2>Recent draws</h2>
-      <div class="table-scroll"><table id="t-recent"></table></div>
-    </div>
   </section>
 
-  <!-- ============================ 4D ============================ -->
-  <section id="tab-fourd" class="grid" role="tabpanel" aria-labelledby="nav-fourd" hidden>
+  <!-- ============================ 4D · Picks & Results ============================ -->
+  <section class="grid" data-panel="fourd/picks" role="tabpanel" aria-label="4D picks and results" hidden>
     <div class="card c8">
       <h2 id="fp-title">Picks for next draw</h2>
       <p class="sub">Five numbers, each from a different lens. 4D pays fixed prizes, so every number has the same odds and value.</p>
@@ -307,6 +365,14 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
       <h2 id="fl-title">Last draw vs picks</h2>
       <div id="fl-body" class="explain"></div>
     </div>
+    <div class="card c12">
+      <h2>Recent top 3 prizes</h2>
+      <div class="table-scroll"><table id="f-recent"></table></div>
+    </div>
+  </section>
+
+  <!-- ============================ 4D · Pick analysis ============================ -->
+  <section class="grid" data-panel="fourd/luck" role="tabpanel" aria-label="4D pick analysis" hidden>
     <div class="card c12">
       <h2>How lucky are the picks?</h2>
       <p class="sub">Every pick is stored before its draw and compared with the actual result. The record grows with each draw.</p>
@@ -320,7 +386,10 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
       <h3 style="margin-top:14px">Picks vs actual draw</h3>
       <div class="table-scroll"><table class="history" id="fk-table"></table></div>
     </div>
+  </section>
 
+  <!-- ============================ 4D · EDA ============================ -->
+  <section class="grid" data-panel="fourd/eda" role="tabpanel" aria-label="4D draw analysis" hidden>
     <div class="card c6">
       <h2>Digit frequency by position</h2>
       <p class="sub">Deviation from expected count (every digit equally likely). Blue = fewer, red = more.</p>
@@ -332,26 +401,15 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
       <div class="chart" id="c-fbayes"></div>
     </div>
 
-    <div class="card c6">
-      <h2 id="f-yr-title">This year: digit frequency by position</h2>
-      <p class="sub" id="f-yr-note"></p>
-      <div class="chart" id="c-fyr"></div>
-    </div>
-    <div class="card c6">
-      <h2 id="f-yrtop-title">Most repeated numbers this year</h2>
-      <p class="sub" id="f-yrtop-note"></p>
-      <table id="f-yrtop"></table>
-    </div>
     <div class="card c8">
-      <div class="card-head"><div><h2>Same month, year by year</h2>
-        <p class="sub">Digit frequency in each position for the chosen month of every year, vs fair. Red = more, blue = fewer. Hover a cell for the count.</p></div>
-        <label class="muted">Month <select id="f-month"></select></label></div>
-      <div class="chart" id="c-fmonth"></div>
+      <h2 id="f-period-title"></h2>
+      <p class="sub" id="f-period-note"></p>
+      <div class="chart" id="c-fperiod"></div>
     </div>
     <div class="card c4">
-      <h2>Top 3 most repeated numbers each year</h2>
-      <p class="sub">All 23 winning numbers per draw. ×n = times won that year.</p>
-      <div class="table-scroll year-top"><table id="f-yeartop"></table></div>
+      <h2 id="f-top-title"></h2>
+      <p class="sub">All 23 winning numbers per draw. ×n = times won.</p>
+      <div class="table-scroll period-top"><table id="f-top"></table></div>
     </div>
 
     <div class="card c8">
@@ -365,29 +423,25 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
       <div class="chart" id="c-fnull"></div>
     </div>
 
-    <div class="card c6">
+    <div class="card c4">
       <h2>Digit patterns</h2>
       <p class="sub" id="f-pal-note"></p>
       <div class="chart" id="c-patterns"></div>
     </div>
-    <div class="card c6">
+    <div class="card c4">
       <h2>Digit sum (0–36)</h2>
       <p class="sub">Sum of the 4 digits of every winning number vs exact fair distribution.</p>
       <div class="chart" id="c-dsum"></div>
     </div>
-
-    <div class="card c6">
+    <div class="card c4">
       <h2>Most repeated winning numbers</h2>
       <p class="sub" id="f-rep-note"></p>
-      <table id="f-repeats"></table>
-    </div>
-    <div class="card c6">
-      <h2>Recent top 3 prizes</h2>
-      <div class="table-scroll"><table id="f-recent"></table></div>
+      <div class="table-scroll period-top"><table id="f-repeats"></table></div>
     </div>
   </section>
 
   <p class="muted" style="margin-top:24px">Source: Singapore Pools public results. Generated __GENERATED__. Data: data/sgpools.db.</p>
+</main>
 </div>
 
 <script>__CHARTS_JS__</script>

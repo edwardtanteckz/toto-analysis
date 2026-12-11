@@ -159,7 +159,7 @@ def _toto_stats(ind: np.ndarray) -> dict[str, np.ndarray]:
         lag1 = np.nanmean(num / den, axis=1)
     # pair co-occurrence: max off-diagonal count
     xi = ind.astype(np.float32)
-    pairs = np.einsum("sni,snj->sij", xi, xi)
+    pairs = np.matmul(xi.transpose(0, 2, 1), xi)                # (S,49,49) co-occurrence
     iu = np.triu_indices(K, 1)
     max_pair = pairs[:, iu[0], iu[1]].max(1)
     # gaps between consecutive appearances of the same number (pooled)
@@ -322,8 +322,6 @@ def analyse_toto(draws: list[dict], sims: int = MC_SIMS, windows=(50, 100)) -> d
     return {
         "n_draws": N,
         "first_date": draws[0]["draw_date"], "last_date": draws[-1]["draw_date"],
-        "draws": [{"no": d["draw_no"], "date": d["draw_date"], "nums": [d[f"n{i}"] for i in range(1, 7)],
-                   "add": d["additional"], "g1": d["group1_prize"]} for d in draws],
         "freq": freq, "windows": [str(w) for w in win_list],
         "bayes": bayes,
         "sums": {"observed": histogram(sums, bins), "fair": fair_binned.tolist(),
@@ -393,10 +391,9 @@ def analyse_fourd(draws: list[dict], sims: int = MC_SIMS) -> dict:
     sim_rep = np.empty(sims)
     sim_dig = np.empty(sims)
     for i in range(sims):
-        x = rng.integers(0, 10000, size=M)
-        sim_rep[i] = M - len(np.unique(x))  # occurrences beyond first, close proxy
-        d = np.stack([(x // 10 ** (3 - p)) % 10 for p in range(4)])
-        pc = np.stack([np.bincount(d[p], minlength=10) for p in range(4)])
+        cnt = np.bincount(rng.integers(0, 10000, size=M), minlength=10000).reshape(10, 10, 10, 10)
+        sim_rep[i] = M - np.count_nonzero(cnt)  # occurrences beyond first, close proxy
+        pc = np.stack([cnt.sum(axis=tuple(a for a in range(4) if a != p)) for p in range(4)])
         sim_chi2[i] = ((pc - exp) ** 2 / exp).sum()
         sim_dig[i] = np.abs(pc - exp).max()
     rep_obs_proxy = M - len(uniq)
@@ -445,10 +442,6 @@ def analyse_fourd(draws: list[dict], sims: int = MC_SIMS) -> dict:
         "tests": tests,
         "null": {"pos_chi2": histogram(sim_chi2, 40), "max_dev": histogram(sim_dig, 40), "repeats": histogram(sim_rep, 40)},
         "mc_sims": sims,
-        "draws": [{"no": d["draw_no"], "date": d["draw_date"],
-                   **{c: next((n for cat, n in d["numbers"] if cat == c), None) for c in ("first", "second", "third")}}
-                  for d in draws],
-        **_fourd_by_time(draws),
     }
 
 
@@ -461,9 +454,11 @@ def _top_counts(counter: Counter, k: int) -> dict:
             "tied_more": sum(1 for _, c in ranked[k:] if c == cut)}
 
 
-def _fourd_by_time(draws: list[dict]) -> dict:
-    """Per year-month digit counts by position, and the most repeated numbers per year."""
+def fourd_by_time(draws: list[dict]) -> dict:
+    """Per year-month digit counts by position, plus the most repeated numbers per month and per year
+    (the report's period breakdown, which follows its filter)."""
     months: dict[tuple[int, int], dict] = {}
+    mcount: dict[tuple[int, int], Counter] = {}
     years: dict[int, Counter] = {}
     ydraws: Counter = Counter()
     for d in draws:
@@ -471,12 +466,26 @@ def _fourd_by_time(draws: list[dict]) -> dict:
         cell = months.setdefault((y, m), {"y": y, "m": m, "draws": 0, "pos": [[0] * 10 for _ in range(4)]})
         cell["draws"] += 1
         ydraws[y] += 1
-        cnt = years.setdefault(y, Counter())
+        yc, mc = years.setdefault(y, Counter()), mcount.setdefault((y, m), Counter())
         for _, n in d["numbers"]:
-            cnt[n] += 1
+            yc[n] += 1
+            mc[n] += 1
             for p, ch in enumerate(n):
                 cell["pos"][p][int(ch)] += 1
-    by_year = [{"year": y, "draws": ydraws[y], **_top_counts(years[y], 3)} for y in sorted(years)]
-    cur = max(years) if years else None
-    return {"by_month": [months[k] for k in sorted(months)], "by_year": by_year,
-            "this_year": {"year": cur, "draws": ydraws[cur], **_top_counts(years[cur], 10)} if cur else None}
+    for k, cell in months.items():
+        cell.update(_top_counts(mcount[k], 3))
+    return {"by_month": [months[k] for k in sorted(months)],
+            "by_year": [{"year": y, "draws": ydraws[y], **_top_counts(years[y], 3)} for y in sorted(years)]}
+
+
+def toto_rows(draws: list[dict]) -> list[dict]:
+    """Compact per-draw rows for the report (recent table, prize chart, period breakdown)."""
+    return [{"no": d["draw_no"], "date": d["draw_date"], "nums": [d[f"n{i}"] for i in range(1, 7)],
+             "add": d["additional"], "g1": d["group1_prize"]} for d in draws]
+
+
+def fourd_rows(draws: list[dict]) -> list[dict]:
+    """Per-draw top-3 prizes for the report's recent-results table."""
+    return [{"no": d["draw_no"], "date": d["draw_date"],
+             **{c: next((n for cat, n in d["numbers"] if cat == c), None) for c in ("first", "second", "third")}}
+            for d in draws]

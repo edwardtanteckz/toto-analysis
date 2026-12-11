@@ -16,14 +16,20 @@ import argparse
 import html
 import json
 import logging
+import os
 import sys
 from datetime import date, datetime, time, timedelta
 
-import toto_alert
 from analysis import picks
 from sgpools import db, notify, scraper
 
 log = logging.getLogger("results_alert")
+
+DRAW_TIME = time(18, 30)
+ODDS_NOTE = (f"Odds per set: 1 in {picks.TOTO_ODDS:,} (same for every set). "
+             "Anti-popular only means fewer people to share a win with.")
+FOURD_ODDS_NOTE = (f"4D odds per number (Big bet): any prize 1 in {1 / picks.P_4D_ANY:.0f}, "
+                   "1st prize 1 in 10,000 (same for every number).")
 
 LOOKBACK_DAYS = 1      # a missed 10pm run is caught up by the next morning's run, not later
 SEND_FROM = time(22, 0)  # tonight's results alert is never sent before 10pm Singapore time
@@ -138,6 +144,51 @@ def fourd_section(conn, d: str) -> Section | None:
     return s
 
 
+def report_url() -> str | None:
+    """Public EDA report: REPORT_URL if set, else the repo's GitHub Pages URL when running on Actions."""
+    notify.load_env()
+    if os.environ.get("REPORT_URL"):
+        return os.environ["REPORT_URL"]
+    repo = os.environ.get("GITHUB_REPOSITORY")  # "owner/name", set by GitHub Actions
+    if repo and "/" in repo:
+        owner, name = repo.split("/", 1)
+        return f"https://{owner.lower()}.github.io/{name}/"
+    return None
+
+
+def upcoming_message(nxt: scraper.NextToto | None, sets: list[dict] | None = None,
+                     fourd: tuple[date, list[dict]] | None = None) -> notify.Message:
+    """The upcoming-draw part of the alert: next TOTO draw and estimated prize, then the picks."""
+    if nxt is None:  # right after a TOTO draw, before Singapore Pools publishes the next estimate
+        slack = ":8ball: *Next TOTO draw:* date and estimated prize not published yet"
+        tg = "🎱 <b>Next TOTO draw:</b> date and estimated prize not published yet"
+    else:
+        prize = f"${nxt.est_jackpot:,}" if nxt.est_jackpot else (nxt.raw_jackpot or "n/a")
+        when = f"{nxt.draw_date:%a, %d %b %Y}, 6.30pm"
+        slack = f":8ball: *TOTO draw coming up*\n*Draw date:* {when}\n*Est. Group 1 (grand) prize:* {prize}"
+        tg = (f"🎱 <b>TOTO draw coming up</b>\n<b>Draw date:</b> {html.escape(when)}\n"
+              f"<b>Est. Group 1 (grand) prize:</b> {html.escape(prize)}")
+    if sets:
+        nums = lambda s: " ".join(f"{n:02d}" for n in s["numbers"])
+        slack += "\n\n*Picks for this draw*\n" + "\n".join(
+            f"{s['set_no']}. `{nums(s)}`  _{s['lens']}_" for s in sets) + f"\n_{ODDS_NOTE}_"
+        tg += "\n\n<b>Picks for this draw</b>\n" + "\n".join(
+            f"{s['set_no']}. <code>{nums(s)}</code>  <i>{html.escape(s['lens'])}</i>" for s in sets) + f"\n<i>{html.escape(ODDS_NOTE)}</i>"
+    if fourd and fourd[1]:
+        d, fsets = fourd
+        fwhen = f"{d:%a, %d %b %Y}, 6.30pm"
+        slack += f"\n\n:1234: *4D picks* for {fwhen}\n" + "\n".join(
+            f"{s['set_no']}. `{s['numbers']}`  _{s['lens']}_" for s in fsets) + f"\n_{FOURD_ODDS_NOTE}_"
+        tg += f"\n\n🔢 <b>4D picks</b> for {html.escape(fwhen)}\n" + "\n".join(
+            f"{s['set_no']}. <code>{html.escape(s['numbers'])}</code>  <i>{html.escape(s['lens'])}</i>" for s in fsets) + \
+            f"\n<i>{html.escape(FOURD_ODDS_NOTE)}</i>"
+    url = report_url()
+    if url:
+        slack += f"\n\n<{url}|:bar_chart: View the EDA report>"
+        tg += f'\n\n📊 <a href="{html.escape(url, quote=True)}">View the EDA report</a>'
+    return notify.Message(slack=slack, telegram=tg)
+
+
 def build_message(conn, d: str, now: datetime) -> notify.Message | None:
     sections = [s for s in (toto_section(conn, d), fourd_section(conn, d)) if s]
     if not sections:
@@ -149,21 +200,21 @@ def build_message(conn, d: str, now: datetime) -> notify.Message | None:
     upcoming = None
     try:
         nxt = scraper.fetch_next_toto()
-        if nxt.draw_date > now.date() or (nxt.draw_date == now.date() and now.time() < toto_alert.DRAW_TIME):
+        if nxt.draw_date > now.date() or (nxt.draw_date == now.date() and now.time() < DRAW_TIME):
             picks.ensure(conn, "toto", nxt.draw_date)
             sets = picks.get_picks(conn, "toto", nxt.draw_date)
         else:
             nxt, sets = None, None  # Singapore Pools hasn't published the next draw's estimate yet
         fourd_date = picks.next_fourd_date(now)
         picks.ensure(conn, "fourd", fourd_date)
-        upcoming = toto_alert.format_message(nxt, sets, (fourd_date, picks.get_picks(conn, "fourd", fourd_date)))
+        upcoming = upcoming_message(nxt, sets, (fourd_date, picks.get_picks(conn, "fourd", fourd_date)))
     except Exception:
         log.exception("could not build the upcoming-draw part; sending results only")
     if upcoming:
         slack += "\n\n────────────\n" + upcoming.slack
         tg += "\n\n────────────\n" + upcoming.telegram
     else:
-        url = toto_alert.report_url()
+        url = report_url()
         if url:
             slack += f"\n\n<{url}|:bar_chart: View the EDA report>"
             tg += f'\n\n📊 <a href="{html.escape(url, quote=True)}">View the EDA report</a>'
