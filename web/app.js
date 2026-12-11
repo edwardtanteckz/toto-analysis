@@ -530,7 +530,7 @@
       const wonGroups = new Set(L.sets.map((s) => s.result.group).filter(Boolean));
       const result = `<div class="ld-result"><h3>Winning numbers</h3>
           ${totoBalls(D.nums, true)}<span class="ld-plus">+</span><span class="ball big add" title="Additional number">${D.add}</span>
-          <p class="muted" style="margin:6px 0 0">Orange = additional number</p>${resultLink(true, D.no)}</div>`;
+          <p class="muted" style="margin:6px 0 0">Orange = additional number</p></div>`;
       const picksCol = `<div><h3>Your picks</h3>` + L.sets.map((s) => `<div class="ld-pick"><span class="ld-lens">${s.lens}</span>
           ${totoBalls(s.numbers, false, D.nums, D.add)}
           <span class="prize-tag${s.prize ? " won" : ""}">${s.result.matched} matched${s.result.additional ? " + add" : ""}${s.prize ? " · " + s.prize + (s.result.amount ? " " + money(s.result.amount) : "") : ""}</span></div>`).join("") + `</div>`;
@@ -539,7 +539,7 @@
         (D.prizes || []).map((g) => `<tr class="${wonGroups.has(g.group) ? "won" : ""}"><td>${g.group}</td><td>${TOTO_NEEDS[g.group] || ""}</td>` +
           `<td class="num">${money(g.amount)}</td><td class="num">${g.shares == null ? "–" : fmt(g.shares)}</td></tr>`).join("") +
         `</tbody></table>${wonGroups.size ? `<p class="muted" style="margin:6px 0 0">Highlighted = won by one of your picks.</p>` : ""}</div>`;
-      return `<div class="ld ld-toto"><div class="ld-left">${result}${prizes}</div>${picksCol}</div>`;
+      return `<div class="ld ld-toto"><div class="ld-left">${result}${prizes}</div>${picksCol}</div>${resultLink(true, D.no)}`;
     }
 
     const picked = new Set(L.sets.map((s) => s.numbers));

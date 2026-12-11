@@ -215,7 +215,7 @@
     }
 
     drawAxes(ctx, spec, L) {
-      ctx.font = "11px ui-sans-serif, system-ui, -apple-system, sans-serif";
+      ctx.font = `11px ${cssVar("--font") || "sans-serif"}`;
       ctx.fillStyle = cssVar("--text-2");
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
       for (const t of spec.yTicks || []) ctx.fillText(t.label, L.pad.l - 6, L.sy(t.v));
