@@ -157,6 +157,32 @@ tbody tr.clickable { cursor: pointer; }
 .pick .why { color: var(--text-2); font-size: 12px; grid-column: 2; }
 .pick .balls { margin: 2px 0; }
 .pick .no { grid-row: 1 / span 2; align-self: center; text-align: center; }
+/* ---------------- last draw vs picks */
+.ld { display: grid; gap: 20px 32px; margin-top: 12px; }
+.ld-toto { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ld-4d { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.ld-left { display: grid; gap: 22px; align-content: start; min-width: 0; }
+.ld h3 { margin-bottom: 8px; }
+.ld-result { min-width: 0; }
+.ld-plus { color: var(--text-3); margin: 0 6px; font-size: 18px; vertical-align: middle; }
+.ld-pick { display: grid; gap: 3px; padding: 9px 0; border-top: 1px solid var(--border); }
+.ld-pick:first-of-type { border-top: 0; padding-top: 0; }
+.ld-lens { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.ld-pick .prize-tag { margin-left: 0; justify-self: start; }
+.ld-pick .digits { font-size: 22px; }
+.ld-prizes td, .ld-prizes th { padding: 6px 6px; }
+.ld-prizes tr.won td { background: color-mix(in srgb, var(--good) 12%, transparent); font-weight: 600; }
+.top3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.top3 > div { border: 1px solid var(--border); padding: 8px 6px 10px; text-align: center; }
+.top3 .digits { font-size: 24px; display: block; }
+.cat-label { font-size: 12px; font-weight: 600; color: var(--text-2); margin: 0 0 6px; }
+.num-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+.num-grid > span { border: 1px solid var(--border); padding: 4px 0; text-align: center; }
+.num-grid .digits, .top3 .digits { letter-spacing: .1em; }
+.num-grid .digits { font-size: 15px; }
+.win-num { background: var(--series-1); border-color: var(--series-1) !important; color: #fff; }
+.ball.big.add { border-color: var(--series-2); }
+@media (max-width: 980px) { .ld-toto, .ld-4d { grid-template-columns: minmax(0, 1fr); } }
 .result-link { margin: 12px 0 0; }
 .result-link a { color: var(--text-1); font-weight: 600; text-underline-offset: 3px; }
 .result-link a:hover { color: var(--series-1); }
@@ -243,14 +269,14 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
 
   <!-- ============================ TOTO · Picks & Results ============================ -->
   <section class="grid" data-panel="toto/picks" role="tabpanel" aria-label="TOTO picks and results">
-    <div class="card c8">
+    <div class="card c12">
       <h2 id="tp-title">Picks for next draw</h2>
       <p class="sub">Five sets, each from a different lens. None can raise your chance of winning.</p>
       <div class="picks-row" id="tp-sets"></div>
     </div>
-    <div class="card c4">
+    <div class="card c12">
       <h2 id="tl-title">Last draw vs picks</h2>
-      <div id="tl-body" class="explain"></div>
+      <div id="tl-body"></div>
     </div>
     <div class="card c12">
       <h2>Recent draws</h2>
@@ -356,14 +382,14 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
 
   <!-- ============================ 4D · Picks & Results ============================ -->
   <section class="grid" data-panel="fourd/picks" role="tabpanel" aria-label="4D picks and results" hidden>
-    <div class="card c8">
+    <div class="card c12">
       <h2 id="fp-title">Picks for next draw</h2>
       <p class="sub">Five numbers, each from a different lens. 4D pays fixed prizes, so every number has the same odds and value.</p>
       <div class="picks-row" id="fp-sets"></div>
     </div>
-    <div class="card c4">
+    <div class="card c12">
       <h2 id="fl-title">Last draw vs picks</h2>
-      <div id="fl-body" class="explain"></div>
+      <div id="fl-body"></div>
     </div>
     <div class="card c12">
       <h2>Recent top 3 prizes</h2>

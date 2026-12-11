@@ -487,9 +487,17 @@ def report_data(conn) -> dict:
             draw = None
             if game == "toto" and res.get("draw_no"):
                 d = conn.execute("SELECT * FROM toto_draws WHERE draw_no=?", (res["draw_no"],)).fetchone()
-                draw = {"nums": [d[f"n{i}"] for i in range(1, 7)], "add": d["additional"]}
+                draw = {"no": d["draw_no"], "nums": [d[f"n{i}"] for i in range(1, 7)], "add": d["additional"],
+                        "prizes": [{"group": r["prize_group"], "amount": r["share_amount"], "shares": r["winning_shares"]}
+                                   for r in conn.execute("SELECT * FROM toto_prizes WHERE draw_no=? ORDER BY prize_group",
+                                                         (res["draw_no"],))]}
             elif game == "fourd" and res.get("draw_no"):
-                draw = {"winners": [r[0] for r in conn.execute("SELECT number FROM fourd_numbers WHERE draw_no=?", (res["draw_no"],))]}
+                rows = conn.execute("SELECT category, number FROM fourd_numbers WHERE draw_no=? ORDER BY category, position",
+                                    (res["draw_no"],)).fetchall()
+                by_cat: dict[str, list[str]] = {}
+                for r in rows:
+                    by_cat.setdefault(r["category"], []).append(r["number"])
+                draw = {"no": res["draw_no"], "winners": [r["number"] for r in rows], "by_cat": by_cat}
             g["last"] = {"date": last, "draw": draw,
                          "sets": [{"lens": s["lens"], "numbers": s["numbers"], "result": json.loads(s["result"]), "prize": s["prize"]} for s in sets]}
         out[game] = g

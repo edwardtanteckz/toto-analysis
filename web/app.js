@@ -512,6 +512,56 @@
     return `<span class="ball${big ? " big" : ""}${cls}">${n}</span>`;
   }).join("")}</span>`;
 
+  // ---------------- last draw vs picks
+  const TOTO_NEEDS = { 1: "6", 2: "5 + add", 3: "5", 4: "4 + add", 5: "4", 6: "3 + add", 7: "3" };
+  const CAT_NAME = { first: "1st prize", second: "2nd prize", third: "3rd prize", starter: "Starter", consolation: "Consolation" };
+  // Singapore Pools result page for one draw: query string is base64("DrawNumber=<n>")
+  const resultLink = (isToto, drawNo) => `<p class="result-link"><a href="https://www.singaporepools.com.sg/en/product/` +
+    `${isToto ? "sr/Pages/toto_results.aspx" : "Pages/4d_results.aspx"}?sppl=${btoa("DrawNumber=" + drawNo)}" target="_blank" rel="noopener">Result</a></p>`;
+
+  function lastDraw(game, P) {
+    const isToto = game === "toto", L = P.last;
+    if (!L) return `<p class="explain">No picked draw has a result yet. After ${P.next ? longDate(P.next.date) : "the next draw"} you'll see how the picks did here.</p>`;
+    if (!L.draw) return `<p class="explain">${longDate(L.date)}: no draw took place.</p>`;
+    const D = L.draw;
+    $((isToto ? "t" : "f") + "l-title").textContent = `Last draw vs picks · ${longDate(L.date)} · Draw ${D.no}`;
+
+    if (isToto) {
+      const wonGroups = new Set(L.sets.map((s) => s.result.group).filter(Boolean));
+      const result = `<div class="ld-result"><h3>Winning numbers</h3>
+          ${totoBalls(D.nums, true)}<span class="ld-plus">+</span><span class="ball big add" title="Additional number">${D.add}</span>
+          <p class="muted" style="margin:6px 0 0">Orange = additional number</p>${resultLink(true, D.no)}</div>`;
+      const picksCol = `<div><h3>Your picks</h3>` + L.sets.map((s) => `<div class="ld-pick"><span class="ld-lens">${s.lens}</span>
+          ${totoBalls(s.numbers, false, D.nums, D.add)}
+          <span class="prize-tag${s.prize ? " won" : ""}">${s.result.matched} matched${s.result.additional ? " + add" : ""}${s.prize ? " · " + s.prize + (s.result.amount ? " " + money(s.result.amount) : "") : ""}</span></div>`).join("") + `</div>`;
+      const prizes = `<div class="ld-prizes"><h3>Winners by prize group</h3><table><thead><tr><th>Group</th><th>Match</th>` +
+        `<th class="num">Prize per share</th><th class="num">Winning shares</th></tr></thead><tbody>` +
+        (D.prizes || []).map((g) => `<tr class="${wonGroups.has(g.group) ? "won" : ""}"><td>${g.group}</td><td>${TOTO_NEEDS[g.group] || ""}</td>` +
+          `<td class="num">${money(g.amount)}</td><td class="num">${g.shares == null ? "–" : fmt(g.shares)}</td></tr>`).join("") +
+        `</tbody></table>${wonGroups.size ? `<p class="muted" style="margin:6px 0 0">Highlighted = won by one of your picks.</p>` : ""}</div>`;
+      return `<div class="ld ld-toto"><div class="ld-left">${result}${prizes}</div>${picksCol}</div>`;
+    }
+
+    const picked = new Set(L.sets.map((s) => s.numbers));
+    const cell = (n) => `<span class="${picked.has(n) ? "win-num" : ""}"><span class="digits">${n}</span></span>`;
+    const C = D.by_cat || {};
+    const picksCol = `<div><h3>Your picks</h3>` + L.sets.map((s) => {
+      const r = s.result || {};
+      const digits = [...s.numbers].map((ch, i) => r.closest && r.closest[i] === ch ? `<span class="digit-hit">${ch}</span>` : ch).join("");
+      const tag = s.prize || r.amount
+        ? `<span class="prize-tag won">won: ${s.prize || CAT_NAME[r.category]}${r.amount ? " · " + money(r.amount) : ""}</span>`
+        : `<span class="prize-tag">no prize${r.closest ? ` · closest ${r.closest} (${CAT_NAME[r.closest_cat] || r.closest_cat}), ${r.best_match}/4 digits in place` : ""}</span>`;
+      return `<div class="ld-pick"><span class="ld-lens">${s.lens}</span><span class="digits">${digits}</span>${tag}</div>`;
+    }).join("") + `<p class="muted" style="margin:8px 0 0">Underlined digits match the closest winning number in the same position.</p></div>`;
+    const result = `<div class="ld-result"><h3>All 23 winning numbers</h3>
+        <div class="top3">${["first", "second", "third"].map((c) => `<div class="${picked.has((C[c] || [])[0]) ? "win-num" : ""}"><span class="cat-label">${CAT_NAME[c]}</span>` +
+          `<span class="digits">${(C[c] || ["–"])[0]}</span></div>`).join("")}</div>
+        <p class="cat-label">Starter</p><div class="num-grid">${(C.starter || []).map(cell).join("")}</div>
+        <p class="cat-label">Consolation</p><div class="num-grid">${(C.consolation || []).map(cell).join("")}</div>
+        ${resultLink(false, D.no)}</div>`;
+    return `<div class="ld ld-4d">${result}${picksCol}</div>`;
+  }
+
   function renderPicks(game, P, prefix) {
     const isToto = game === "toto";
     if (!P.next) {
@@ -523,26 +573,7 @@
         <div class="why">${s.rationale}</div></div>`).join("");
     }
 
-    const L = P.last;
-    let body;
-    if (!L) body = `<p>No picked draw has a result yet. After ${P.next ? longDate(P.next.date) : "the next draw"} you'll see how the picks did here.</p>`;
-    else if (!L.draw) body = `<p>${longDate(L.date)}: no draw took place.</p>`;
-    else if (isToto) {
-      body = `<p><b>${longDate(L.date)}</b> result:</p>${totoBalls(L.draw.nums, false)} <span class="ball add">${L.draw.add}</span>` +
-        L.sets.map((s) => `<div style="margin-top:8px">${totoBalls(s.numbers, false, L.draw.nums, L.draw.add)}
-          <span class="prize-tag${s.prize ? " won" : ""}">${s.result.matched} matched${s.result.additional ? " + add" : ""}${s.prize ? " · " + s.prize + (s.result.amount ? " " + money(s.result.amount) : "") : ""}</span></div>`).join("");
-    } else {
-      body = `<p><b>${longDate(L.date)}</b></p>` + L.sets.map((s) =>
-        `<div style="margin-top:6px"><span class="digits" style="font-size:18px">${s.numbers}</span>
-          <span class="prize-tag${s.prize ? " won" : ""}">${s.prize ? "won: " + s.prize : "no prize"}</span></div>`).join("");
-    }
-    if (L && L.draw && L.sets[0] && L.sets[0].result && L.sets[0].result.draw_no) {
-      // Singapore Pools result page for one draw: query string is base64("DrawNumber=<n>")
-      const page = isToto ? "sr/Pages/toto_results.aspx" : "Pages/4d_results.aspx";
-      const url = `https://www.singaporepools.com.sg/en/product/${page}?sppl=` + btoa("DrawNumber=" + L.sets[0].result.draw_no);
-      body += `<p class="result-link"><a href="${url}" target="_blank" rel="noopener">Result</a></p>`;
-    }
-    $(prefix + "l-body").innerHTML = body;
+    $(prefix + "l-body").innerHTML = lastDraw(game, P);
   }
   renderPicks("toto", PK.toto, "t");
   renderPicks("fourd", PK.fourd, "f");
