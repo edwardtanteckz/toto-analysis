@@ -78,7 +78,8 @@ def build(sims: int = stats.MC_SIMS, out: Path = REPORT_PATH) -> Path:
 
     html = (WEB / "template.html").read_text(encoding="utf-8")
     payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
-    html = (html.replace("__CHARTS_JS__", (WEB / "charts.js").read_text(encoding="utf-8"))
+    html = (html.replace("__BASE_CSS__", (WEB / "base.css").read_text(encoding="utf-8"))
+                .replace("__CHARTS_JS__", (WEB / "charts.js").read_text(encoding="utf-8"))
                 .replace("__APP_JS__", (WEB / "app.js").read_text(encoding="utf-8"))
                 .replace("__GENERATED__", datetime.now().strftime("%d %b %Y %H:%M"))
                 .replace("__DATA__", payload))

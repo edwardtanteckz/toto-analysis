@@ -64,7 +64,24 @@ python results_alert.py --latest --dry-run  # preview the post-draw results aler
 | `results_alert.py` | 10pm post-draw results + pick hits for TOTO and 4D, then the upcoming draws (deduped via `result_alerts`) |
 | `run_daily.py` | Scheduled entrypoint: update → score/generate picks → rebuild report → alert; sends errors as a notification |
 | `eda_report.py`, `web/` | Report builder (runs the analysis per filter scope); page template, app logic and WebGL charts |
+| `rl/`, `train_rl.py` | Deep RL agent: draw-by-draw environment with real payouts, PPO policy network, Population Based Training |
+| `rl_report.py`, `web/rl_template.html`, `web/rl.js` | Builds `reports/rl.html` (training results + model explanation) from `data/rl/*.json` |
 | `.github/workflows/daily.yml` | GitHub Actions schedule, manual run modes, GitHub Pages deploy |
+
+## Deep RL agent
+
+A separate page (`reports/rl.html`, linked from the report's left rail) shows a deep reinforcement-learning agent
+trained on past draws. Each draw is one decision: the agent sees history features, buys a ticket, and is paid that
+ticket's real payout. It learns with PPO, and 8 agents train at once under Population Based Training, which
+fine-tunes every hyperparameter during training. Train = up to 2022, validation (PBT fitness) = 2023-2024,
+test = 2025 onwards, used once at the end. Because draws are random, expect it to match a random ticket, not beat it.
+
+```bash
+pip install -r requirements-rl.txt          # adds torch (CUDA build recommended)
+python train_rl.py --game toto --hours 6    # writes data/rl/toto.json; best weights to models/ (git-ignored)
+python train_rl.py --game fourd --hours 6
+python rl_report.py --open                  # works mid-run too
+```
 
 ## Database tables
 

@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RL Agent · Singapore Pools Analyzer</title>
+<style>__BASE_CSS__
+/* ---------------- RL page */
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 2px 10px;
+  border: 1.5px solid var(--text-1); text-transform: uppercase; letter-spacing: .06em; }
+.status.running::before { content: ""; width: 7px; height: 7px; background: var(--series-2); }
+.status.finished::before { content: ""; width: 7px; height: 7px; background: var(--good); }
+.verdict-text { font-size: 15px; line-height: 1.55; margin: 8px 0 12px; max-width: 900px; }
+.kv td:first-child { color: var(--text-2); white-space: nowrap; }
+.mono { font-variant-numeric: tabular-nums; }
+.pos { color: var(--good); } .neg { color: var(--div-pos); }
+.next-pick { margin: 10px 0 0; font-size: 13px; color: var(--text-2); }
+.model p, .model li { max-width: 860px; color: var(--text-1); line-height: 1.6; }
+.model p { margin: 6px 0 10px; }
+.model ul, .model ol { margin: 4px 0 10px; padding-left: 20px; }
+.model code, .formula { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.formula { display: block; white-space: pre-wrap; padding: 10px 12px; margin: 8px 0 12px; background: var(--surface-0); border-left: 3px solid var(--series-1);
+  overflow-x: auto; }
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin: 14px 0 6px; }
+.flow > div { position: relative; padding: 12px 14px; border: 1.5px solid var(--text-1); margin-right: 22px; background: var(--surface-1); }
+.flow > div:not(:last-child)::after { content: "→"; position: absolute; right: -20px; top: 50%; transform: translateY(-50%);
+  font-size: 18px; color: var(--text-2); }
+.flow b { display: block; font-size: 14px; margin-bottom: 4px; }
+.flow span { font-size: 12px; color: var(--text-2); line-height: 1.4; display: block; }
+.flow .hl { border-color: var(--series-2); }
+.loop { border: 1.5px dashed var(--text-3); padding: 10px 14px; margin: 10px 0; font-size: 13px; color: var(--text-2); }
+@media (max-width: 980px) { .flow { grid-template-columns: minmax(0, 1fr); } .flow > div { margin: 0 0 22px; }
+  .flow > div:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -22px; transform: none; } }
+</style>
+</head>
+<body>
+<nav class="topnav" aria-label="Main">
+  <div class="topnav-in">
+    <a class="brand" id="brand-link" href="./">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path fill="currentColor" fill-rule="evenodd" d="M2 4h28v19H2zM4.5 6.5v14h23v-14z"/>
+        <path fill="currentColor" d="M12 23h8l1 4h-10zM8 27h16v2H8z"/>
+        <rect x="7" y="9" width="18" height="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M7 11.6h18" stroke="currentColor" stroke-width="1.6"/>
+        <circle cx="16" cy="15.1" r="2.3" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      </svg>
+      <span>Singapore Pools Analyzer</span>
+    </a>
+    <div class="seg" role="tablist" aria-label="Game">
+      <button class="tab" role="tab" aria-selected="true" data-game="toto"><span class="tab-name">Toto (6/49)</span><span class="tab-next">RL agent</span></button>
+      <button class="tab" role="tab" aria-selected="false" tabindex="-1" data-game="fourd"><span class="tab-name">4D</span><span class="tab-next">RL agent</span></button>
+    </div>
+    <button class="theme-btn" id="theme" type="button" aria-label="Toggle Theme">
+      <svg viewBox="0 0 34 22" aria-hidden="true">
+        <rect x="0" y="0" width="34" height="22" rx="11" fill="currentColor"/>
+        <circle cx="11" cy="11" r="7.5" fill="var(--knob)"/>
+      </svg>
+      <span class="label">Toggle Theme</span>
+    </button>
+  </div>
+</nav>
+
+<div class="shell">
+<aside class="side">
+  <div class="side-in" role="tablist" aria-label="Section" aria-orientation="vertical">
+    <button class="stab" role="tab" data-sec="results" aria-selected="true">
+      <span class="stab-name">Training results</span><span class="stab-sub">Fine-tuning curves and the test verdict</span></button>
+    <button class="stab" role="tab" data-sec="model" aria-selected="false" tabindex="-1">
+      <span class="stab-name">How the model works</span><span class="stab-sub">State, network, reward, PPO, PBT</span></button>
+    <a class="side-link" id="back-link" href="./">← Back to the analyzer</a>
+  </div>
+</aside>
+
+<main class="wrap">
+  <div id="nogl" class="nogl" hidden>WebGL is unavailable in this browser, so the charts can't render. Tables are still shown.</div>
+
+  <!-- ============================ RESULTS ============================ -->
+  <section class="grid" data-panel="results" role="tabpanel" aria-label="Training results">
+    <div class="card c12">
+      <div class="card-head"><div><h2 id="r-title">Verdict</h2></div><span class="status" id="r-status"></span></div>
+      <p class="verdict-text" id="r-verdict"></p>
+      <div class="table-scroll"><table class="kv" id="r-summary"></table></div>
+    </div>
+
+    <div class="card c12">
+      <h2>Validation return during training</h2>
+      <p class="sub" id="r-val-note"></p>
+      <div class="chart" id="c-val"></div>
+    </div>
+
+    <div class="card c8">
+      <div class="card-head"><div><h2>Hyperparameters, tuned during training</h2>
+        <p class="sub">Each line is one of the 8 agents. A jump is PBT copying a better agent's settings and perturbing them.</p></div>
+        <label class="muted">Hyperparameter <select id="hp-sel"></select></label></div>
+      <div class="chart" id="c-hp"></div>
+      <p class="muted" id="hp-desc"></p>
+    </div>
+    <div class="card c4">
+      <h2>Fine-tuning events</h2>
+      <p class="sub" id="r-events-note"></p>
+      <div class="table-scroll period-top"><table id="r-events"></table></div>
+    </div>
+
+    <div class="card c6">
+      <div class="card-head"><div><h2>Training diagnostics</h2><p class="sub">Per agent, per round of 150 PPO updates.</p></div>
+        <select id="diag-sel"></select></div>
+      <div class="chart" id="c-diag"></div>
+    </div>
+    <div class="card c6">
+      <h2>Held-out test draws (2025 onwards)</h2>
+      <p class="sub" id="r-test-note"></p>
+      <div class="chart" id="c-test"></div>
+    </div>
+
+    <div class="card c6">
+      <h2>What the best agent learned</h2>
+      <p class="sub" id="r-policy-note"></p>
+      <div class="chart" id="c-policy"></div>
+      <p class="next-pick" id="r-next"></p>
+    </div>
+    <div class="card c6">
+      <h2>Validation vs test, final population</h2>
+      <p class="sub">If validation scores reflected real skill, agents that scored higher on validation would also score higher on the unseen test draws.</p>
+      <div class="chart" id="c-pop"></div>
+    </div>
+
+    <div class="card c12">
+      <h2>Best agent's hyperparameters</h2>
+      <p class="sub" id="r-best-note"></p>
+      <div class="table-scroll"><table id="r-best"></table></div>
+    </div>
+  </section>
+
+  <!-- ============================ MODEL ============================ -->
+  <section class="grid model" data-panel="model" role="tabpanel" aria-label="How the model works" hidden>
+    <div class="card c12">
+      <h2>In one paragraph</h2>
+      <p>The agent is a small neural network that looks at the recent history of draws and decides which ticket to buy.
+        It is trained by trial and error: for thousands of past draws it buys tickets, receives the <b>real payout</b> that
+        ticket would have won (minus the $1 stake), and shifts its choices toward tickets that paid more. Eight copies train at
+        once with different settings; every round the weakest copy their settings from the strongest and nudge them. That's
+        the fine-tuning. At the end the agent that scored best on 2023–2024 is tested <b>once</b> on 2025–2026 draws it has never seen.</p>
+      <div class="flow">
+        <div><b>State</b><span>History features for each item, computed only from earlier draws</span></div>
+        <div><b>Network</b><span>Same small MLP scores every item, plus a learned ID embedding</span></div>
+        <div><b>Action</b><span>Sample a ticket from the scores (TOTO: 6 of 49; 4D: a digit per position)</span></div>
+        <div class="hl"><b>Reward</b><span>Real payout of that ticket on that draw, minus $1</span></div>
+        <div><b>Update</b><span>PPO pushes probability toward tickets that beat the baseline</span></div>
+      </div>
+      <div class="loop"><b>Around it, Population Based Training:</b> 8 agents × (150 PPO updates → score on validation draws →
+        bottom 2 copy a top-2 agent's weights and hyperparameters → perturb) → repeat until the time budget runs out.</div>
+    </div>
+
+    <div class="card c6">
+      <h2>1 · The environment</h2>
+      <p>Every past draw is one decision. The agent sees only draws <i>before</i> it, picks a ticket, and is paid what that
+        ticket would really have won. The ticket can't change the next draw, so each episode is a single step. This is a
+        <b>contextual bandit</b>, the simplest form of reinforcement learning, with no discounting (γ doesn't apply).</p>
+      <ul>
+        <li><b>TOTO</b>: 6 distinct numbers out of 49. Payout = that draw's actual share for the prize group reached (Group 1 when
+          nobody won it: the draw's whole Group 1 prize).</li>
+        <li><b>4D</b>: one 4-digit number, Big bet. Pays $2,000 / $1,000 / $490 / $250 / $60 for a 1st / 2nd / 3rd / starter /
+          consolation match, summed over all 23 winning slots.</li>
+      </ul>
+      <p><b>Splits (by date, never shuffled):</b> <span id="m-splits"></span></p>
+    </div>
+    <div class="card c6">
+      <h2>2 · What the agent sees (state)</h2>
+      <p>For every item (TOTO: each number 1–49; 4D: each of the 40 position/digit cells), a vector of history features,
+        each scaled so 0 = exactly as often as a fair draw would give:</p>
+      <ul id="m-features"></ul>
+      <p>The first 200 draws only feed these windows and are never used as training decisions.</p>
+    </div>
+
+    <div class="card c6">
+      <h2>3 · The network</h2>
+      <p>One small multilayer perceptron (Linear → LayerNorm → GELU, 1–3 layers, 32–256 wide) scores every item. It sees the
+        item's features joined with an <b>8-dimensional learned embedding of the item's identity</b>, so it could learn "the
+        number 8 is lucky" if the data rewarded that. The same weights score every item, which keeps the model small
+        (a few thousand to ~150,000 parameters) and lets it learn rules like "favour items that came up a lot recently".</p>
+      <p>A second head reads the average of the items' hidden states and predicts the expected reward (the <b>baseline</b>,
+        or value) used to judge whether a ticket did better or worse than usual.</p>
+      <p>The final scoring layer starts at zero, so every agent starts as a <b>uniformly random</b> ticket picker and has to
+        earn any deviation from it.</p>
+    </div>
+    <div class="card c6">
+      <h2>4 · Choosing a ticket (action)</h2>
+      <p><b>TOTO.</b> Add independent Gumbel noise to the 49 scores and take the top 6. That's an exact sample of 6 numbers
+        without replacement (a Plackett–Luce draw). Its log-probability is the sum of 6 successive softmax choices:</p>
+      <span class="formula">log π(ticket) = Σⱼ [ score(nⱼ)
+                 − log Σ exp score(m) ]
+(m runs over numbers not yet picked)</span>
+      <p><b>4D.</b> One softmax over the 10 digits for each of the 4 positions; the ticket is one digit from each. This
+        factorised policy can favour digits in positions but not whole numbers, which suits a game whose 23 winners are spread over 10,000 numbers.</p>
+      <p>To show its single "best" ticket, the agent takes the 6 highest-scoring numbers (TOTO) or the top digit in each position (4D).</p>
+    </div>
+
+    <div class="card c6">
+      <h2>5 · Learning: PPO</h2>
+      <p>Proximal Policy Optimisation. For a batch of training draws the agent samples several tickets per draw, gets their
+        payouts, and computes the <b>advantage</b> A = reward − baseline (normalised across the batch). It then takes a few
+        gradient steps on:</p>
+      <span class="formula">L = − E[ min(ρ·A, clip(ρ, 1−ε, 1+ε)·A) ]
+    + c_v · (V − R)²
+    − c_e · H(π)
+where ρ = π_new(ticket) / π_old(ticket)</span>
+      <p>The clip ε stops one batch from moving the policy too far; the entropy term H (weight c_e) rewards staying spread out,
+        which prevents the agent from locking onto a few numbers that got lucky in one batch. Rewards are capped at the
+        <code>reward_clip</code> hyperparameter and scaled ×0.1 so that a single rare big win can't swamp a batch.</p>
+    </div>
+    <div class="card c6">
+      <h2>6 · Fine-tuning during training: PBT</h2>
+      <p>Population Based Training (Jaderberg et al., 2017) tunes hyperparameters <i>while</i> the agents train, instead of
+        fixing them up front:</p>
+      <ol>
+        <li>Start 8 agents with random hyperparameters (and random network sizes).</li>
+        <li>Each round, every agent does 150 PPO updates, then is scored on the <b>validation</b> draws (2023–2024).</li>
+        <li><b>Exploit:</b> the bottom 25% copy the weights, optimiser state and hyperparameters of a random top-25% agent.</li>
+        <li><b>Explore:</b> each copied continuous hyperparameter is multiplied by 0.8 or 1.25; each discrete one is redrawn with probability 25%. Network size is inherited, not changed.</li>
+        <li>Repeat until the time budget is spent; keep the checkpoint with the best validation score.</li>
+      </ol>
+      <p>The charts on the results tab show these jumps: each step in a hyperparameter line is an exploit/explore event.</p>
+    </div>
+
+    <div class="card c6">
+      <h2>7 · How it is scored</h2>
+      <p>Score = <b>expected return per $1 ticket</b> on a set of draws (−1 means you lose everything; 0 means break even).</p>
+      <ul>
+        <li><b>4D:</b> exact. The chance the policy buys each winning number is the product of its 4 digit probabilities.</li>
+        <li><b>TOTO:</b> Groups 1–4 are computed exactly: the probability that a Plackett–Luce ticket equals a given set is a
+          one-dimensional integral, evaluated with Gauss–Laguerre quadrature for all 889 tickets that reach those groups.
+          Groups 5–7 (fixed $50/$25/$10) are estimated from 4,096 sampled tickets per draw.</li>
+        <li><b>Random baseline:</b> the exact expected return of a uniformly random ticket on the same draws.</li>
+        <li><b>Uncertainty:</b> 95% bootstrap interval over draws for the agent's return and for agent − random.</li>
+      </ul>
+    </div>
+    <div class="card c6">
+      <h2>8 · What to expect, honestly</h2>
+      <p>Draws are independent and uniform, so <b>no state carries information about the next draw</b>. The best possible
+        policy is therefore no better than a random ticket, and any edge found on training or validation draws is noise.</p>
+      <p>Two effects to watch for in the results:</p>
+      <ul>
+        <li><b>Selection on noise.</b> PBT keeps whichever agent scored best on validation, so the best validation score is
+          biased upward. The untouched test set shows the real performance.</li>
+        <li><b>Payout structure, not prediction.</b> TOTO shares depend on how many people picked the winning numbers, so a
+          policy that avoids popular numbers could in principle win larger shares when it wins. This is the only legitimate
+          edge, and it is small compared with the house's ~46% take.</li>
+      </ul>
+    </div>
+
+    <div class="card c12">
+      <h2>Every hyperparameter</h2>
+      <p class="sub">Searched and tuned by PBT unless marked fixed. "Inherited" ones define the network shape, so they pass from parent to copy unchanged.</p>
+      <div class="table-scroll"><table id="m-hp"></table></div>
+    </div>
+  </section>
+
+  <p class="muted" style="margin-top:24px">Generated __GENERATED__ from data/rl/. Training: <code>python train_rl.py --game toto --hours 6</code>. Page: <code>python rl_report.py</code>.</p>
+</main>
+</div>
+
+<script>__CHARTS_JS__</script>
+<script>
+const RL = __DATA__;
+</script>
+<script>__RL_JS__</script>
+</body>
+</html>

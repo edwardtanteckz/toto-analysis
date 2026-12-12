@@ -1,0 +1,3 @@
+# Extra dependencies for the deep RL agent (train_rl.py). Not needed for the daily pipeline or rl_report.py.
+-r requirements.txt
+torch>=2.2

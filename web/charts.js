@@ -10,7 +10,7 @@
  *   xTicks: [{v,label}], yTicks: [{v,label}], xTitle, yTitle,
  *   marks: [
  *     {type:'rect', items:[{x0,x1,y0,y1,color,tip,round}]},      // data coords
- *     {type:'line', points:[[x,y],...], color, width, tips:[...]},
+ *     {type:'line', points:[[x,y],...], color, alpha, width, tips:[...]},
  *     {type:'hband', y0, y1, color}, {type:'hline', y, color, width, dash}
  *   ],
  *   legend: [{label,color,kind:'swatch'|'line'|'band'}]
@@ -166,7 +166,7 @@
             if (it.tip) this.hits.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1), item: it, band: m.hitBand });
           }
         } else if (m.type === "line") {
-          const c = rgba(m.color), w = m.width || 2;
+          const c = rgba(m.color, m.alpha), w = m.width || 2;
           const pts = m.points.map(([x, y]) => [L.sx(x), L.sy(y)]);
           for (let i = 1; i < pts.length; i++) pushSegment(out, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], w, c);
           if (m.tips) pts.forEach((p, i) => this.hits.push({ point: p, item: { tip: m.tips[i] }, line: true }));

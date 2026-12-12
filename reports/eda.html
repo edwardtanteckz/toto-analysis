@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Singapore Pools Analyzer</title>
 <style>
+/* Shared styles for the analyzer report and the RL agent page (inlined at build time). */
 :root {
   color-scheme: light;
   --surface-0: #f5f5f3; --surface-1: #fcfcfb; --border: #e3e2de;
@@ -83,6 +84,9 @@ h3 { font-size: 13px; margin: 0 0 4px; color: var(--text-2); font-weight: 600; }
 /* ---------------- section rail (same flat, square language as the top nav) */
 .side { border-right: 1px solid var(--border); background: var(--surface-1);
   font-family: var(--font); }
+.side-link { display: block; margin-top: 18px; padding: 10px 12px; color: var(--text-2); font-size: 13px; text-decoration: none;
+  border-top: 1px solid var(--border); }
+.side-link:hover { color: var(--text-1); }
 .side-in { position: sticky; top: 78px; display: flex; flex-direction: column; gap: 2px; padding: 16px 12px; }
 .stab { display: grid; gap: 1px; width: 100%; padding: 10px 12px 11px; border: 0; border-radius: 0; text-align: left;
   background: transparent; color: var(--text-1); font: inherit; cursor: pointer; border-left: 3px solid transparent; }
@@ -105,6 +109,7 @@ h3 { font-size: 13px; margin: 0 0 4px; color: var(--text-2); font-weight: 600; }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .side { border-right: 0; border-bottom: 1px solid var(--border); }
   .side-in { position: static; flex-direction: row; padding: 8px; }
+  .side-link { margin: 0 0 0 auto; border-top: 0; align-self: center; white-space: nowrap; }
   .stab { flex: 1; padding: 8px 6px; text-align: center; border-left: 0; border-bottom: 3px solid transparent; }
   .stab[aria-selected="true"] { border-bottom-color: var(--series-2); }
   .stab-name { font-size: 14px; }
@@ -256,6 +261,7 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
       <span class="stab-name">Pick analysis</span><span class="stab-sub">How well the picks have done</span></button>
     <button class="stab" role="tab" id="sec-eda" data-sec="eda" aria-selected="false" tabindex="-1">
       <span class="stab-name">EDA</span><span class="stab-sub">Are the draws random?</span></button>
+    <a class="side-link" href="rl.html">Deep RL agent →</a>
   </div>
 </aside>
 
@@ -471,7 +477,7 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
     </div>
   </section>
 
-  <p class="muted" style="margin-top:24px">Source: Singapore Pools public results. Generated 11 Dec 2026 22:07. Data: data/sgpools.db.</p>
+  <p class="muted" style="margin-top:24px">Source: Singapore Pools public results. Generated 12 Dec 2026 18:31. Data: data/sgpools.db.</p>
 </main>
 </div>
 
@@ -487,7 +493,7 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
  *   xTicks: [{v,label}], yTicks: [{v,label}], xTitle, yTitle,
  *   marks: [
  *     {type:'rect', items:[{x0,x1,y0,y1,color,tip,round}]},      // data coords
- *     {type:'line', points:[[x,y],...], color, width, tips:[...]},
+ *     {type:'line', points:[[x,y],...], color, alpha, width, tips:[...]},
  *     {type:'hband', y0, y1, color}, {type:'hline', y, color, width, dash}
  *   ],
  *   legend: [{label,color,kind:'swatch'|'line'|'band'}]
@@ -643,7 +649,7 @@ table .digits { font-size: 15px; letter-spacing: 0.12em; }
             if (it.tip) this.hits.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1), item: it, band: m.hitBand });
           }
         } else if (m.type === "line") {
-          const c = rgba(m.color), w = m.width || 2;
+          const c = rgba(m.color, m.alpha), w = m.width || 2;
           const pts = m.points.map(([x, y]) => [L.sx(x), L.sy(y)]);
           for (let i = 1; i < pts.length; i++) pushSegment(out, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], w, c);
           if (m.tips) pts.forEach((p, i) => this.hits.push({ point: p, item: { tip: m.tips[i] }, line: true }));
