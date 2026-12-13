@@ -1,0 +1,39 @@
+<!-- Shared top navbar + left rail for every report page (filled in by report_pages.py). -->
+<nav class="topnav" aria-label="Main">
+  <div class="topnav-in">
+    <a class="brand" href="index.html" data-game-link="index.html">
+      <!-- monitor showing a design window: drawn in currentColor so it flips with the theme -->
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path fill="currentColor" fill-rule="evenodd" d="M2 4h28v19H2zM4.5 6.5v14h23v-14z"/>
+        <path fill="currentColor" d="M12 23h8l1 4h-10zM8 27h16v2H8z"/>
+        <rect x="7" y="9" width="18" height="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M7 11.6h18" stroke="currentColor" stroke-width="1.6"/>
+        <circle cx="16" cy="15.1" r="2.3" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      </svg>
+      <span>Singapore Pools Analyzer</span>
+    </a>
+    <div class="seg" role="tablist" aria-label="Game">
+      <button class="tab" role="tab" id="nav-toto" aria-selected="true" data-game="toto">
+        <span class="tab-name">Toto (6/49)</span><span class="tab-next" id="next-toto"></span>
+      </button>
+      <button class="tab" role="tab" id="nav-fourd" aria-selected="false" tabindex="-1" data-game="fourd">
+        <span class="tab-name">4D</span><span class="tab-next" id="next-fourd"></span>
+      </button>
+    </div>
+    <button class="theme-btn" id="theme" type="button" aria-label="Toggle Theme">
+      <!-- toggle switch: filled pill + knob; currentColor gives the contrasting colours in dark mode -->
+      <svg viewBox="0 0 34 22" aria-hidden="true">
+        <rect x="0" y="0" width="34" height="22" rx="11" fill="currentColor"/>
+        <circle cx="11" cy="11" r="7.5" fill="var(--knob)"/>
+      </svg>
+      <span class="label">Toggle Theme</span>
+    </button>
+  </div>
+</nav>
+
+<div class="shell">
+<aside class="side">
+  <nav class="side-in" aria-label="Pages">
+__RAIL__
+  </nav>
+</aside>

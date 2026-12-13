@@ -3,56 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Singapore Pools Analyzer</title>
+<title>__TITLE__ · Singapore Pools Analyzer</title>
 <style>
 __BASE_CSS__</style>
 </head>
 <body>
-<nav class="topnav" aria-label="Main">
-  <div class="topnav-in">
-    <a class="brand" href="./">
-      <!-- monitor showing a design window: drawn in currentColor so it flips with the theme -->
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-        <path fill="currentColor" fill-rule="evenodd" d="M2 4h28v19H2zM4.5 6.5v14h23v-14z"/>
-        <path fill="currentColor" d="M12 23h8l1 4h-10zM8 27h16v2H8z"/>
-        <rect x="7" y="9" width="18" height="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
-        <path d="M7 11.6h18" stroke="currentColor" stroke-width="1.6"/>
-        <circle cx="16" cy="15.1" r="2.3" fill="none" stroke="currentColor" stroke-width="1.5"/>
-      </svg>
-      <span>Singapore Pools Analyzer</span>
-    </a>
-    <div class="seg" role="tablist" aria-label="Game">
-      <button class="tab" role="tab" id="nav-toto" aria-selected="true" data-game="toto">
-        <span class="tab-name">Toto (6/49)</span><span class="tab-next" id="next-toto"></span>
-      </button>
-      <button class="tab" role="tab" id="nav-fourd" aria-selected="false" tabindex="-1" data-game="fourd">
-        <span class="tab-name">4D</span><span class="tab-next" id="next-fourd"></span>
-      </button>
-    </div>
-    <button class="theme-btn" id="theme" type="button" aria-label="Toggle Theme">
-      <!-- toggle switch: filled pill + knob; currentColor gives the contrasting colours in dark mode -->
-      <svg viewBox="0 0 34 22" aria-hidden="true">
-        <rect x="0" y="0" width="34" height="22" rx="11" fill="currentColor"/>
-        <circle cx="11" cy="11" r="7.5" fill="var(--knob)"/>
-      </svg>
-      <span class="label">Toggle Theme</span>
-    </button>
-  </div>
-</nav>
-
-<div class="shell">
-<aside class="side">
-  <div class="side-in" role="tablist" aria-label="Section" aria-orientation="vertical">
-    <button class="stab" role="tab" id="sec-picks" data-sec="picks" aria-selected="true">
-      <span class="stab-name">Picks &amp; Results</span><span class="stab-sub">Next draw and the latest result</span></button>
-    <button class="stab" role="tab" id="sec-luck" data-sec="luck" aria-selected="false" tabindex="-1">
-      <span class="stab-name">Pick analysis</span><span class="stab-sub">How well the picks have done</span></button>
-    <button class="stab" role="tab" id="sec-eda" data-sec="eda" aria-selected="false" tabindex="-1">
-      <span class="stab-name">EDA</span><span class="stab-sub">Are the draws random?</span></button>
-    <a class="side-link" href="rl.html">Deep RL agent →</a>
-  </div>
-</aside>
-
+__NAV__
 <main class="wrap">
   <div id="nogl" class="nogl" hidden>WebGL is unavailable in this browser, so the charts can't render. Tables are still shown.</div>
 
@@ -70,7 +26,7 @@ __BASE_CSS__</style>
   <section class="grid" data-panel="toto/picks" role="tabpanel" aria-label="TOTO picks and results">
     <div class="card c12">
       <h2 id="tp-title">Picks for next draw</h2>
-      <p class="sub">Five sets, each from a different lens. None can raise your chance of winning.</p>
+      <p class="sub">One set per lens; the last comes from the deep RL agent. None can raise your chance of winning.</p>
       <div class="picks-row" id="tp-sets"></div>
     </div>
     <div class="card c12">
@@ -183,7 +139,7 @@ __BASE_CSS__</style>
   <section class="grid" data-panel="fourd/picks" role="tabpanel" aria-label="4D picks and results" hidden>
     <div class="card c12">
       <h2 id="fp-title">Picks for next draw</h2>
-      <p class="sub">Five numbers, each from a different lens. 4D pays fixed prizes, so every number has the same odds and value.</p>
+      <p class="sub">One number per lens; the last comes from the deep RL agent. 4D pays fixed prizes, so every number has the same odds and value.</p>
       <div class="picks-row" id="fp-sets"></div>
     </div>
     <div class="card c12">
@@ -273,6 +229,8 @@ __BASE_CSS__</style>
 <script>
 const DATA = __DATA__;
 </script>
-<script>__APP_JS__</script>
+<script>const PAGE = "__PAGE__";</script>
+<script>__NAV_JS__</script>
+<script>__PAGE_JS__</script>
 </body>
 </html>

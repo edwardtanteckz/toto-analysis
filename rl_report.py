@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build reports/rl.html: results of the RL agent's training (data/rl/<game>.json) and how the model works.
+"""Build the RL agent pages: reports/rl-results.html (training results) and rl-model.html (how the model works).
 
 Reads only the JSON logs written by train_rl.py (no torch needed), so it also works mid-run.
 
@@ -11,13 +11,13 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-from datetime import datetime
 from pathlib import Path
+
+import report_pages
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 LOG_DIR = ROOT / "data" / "rl"
-REPORT_PATH = ROOT / "reports" / "rl.html"
 MAX_POINTS = 400        # rounds kept per chart series (evenly spaced, always incl. the last)
 METRICS = ["val_return", "val_matches", "entropy", "train_return", "train_matches", "policy_loss", "value_loss",
            "approx_kl", "clip_frac", "grad_norm"]
@@ -50,7 +50,7 @@ def _compact(doc: dict) -> dict:
     return out
 
 
-def build(out: Path = REPORT_PATH) -> Path:
+def build(out_dir: Path = report_pages.REPORTS) -> list[Path]:
     games = {}
     for g in ("toto", "fourd"):
         p = LOG_DIR / f"{g}.json"
@@ -59,16 +59,14 @@ def build(out: Path = REPORT_PATH) -> Path:
     if not games:
         raise SystemExit("No training logs in data/rl/ - run train_rl.py first.")
     payload = json.dumps(games, separators=(",", ":")).replace("</", "<\\/")
-    html = (WEB / "rl_template.html").read_text(encoding="utf-8")
-    html = (html.replace("__BASE_CSS__", (WEB / "base.css").read_text(encoding="utf-8"))
-                .replace("__CHARTS_JS__", (WEB / "charts.js").read_text(encoding="utf-8"))
-                .replace("__RL_JS__", (WEB / "rl.js").read_text(encoding="utf-8"))
-                .replace("__GENERATED__", datetime.now().strftime("%d %b %Y %H:%M"))
-                .replace("__DATA__", payload))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(html, encoding="utf-8")
-    log.info("wrote %s (%.0f KB) for %s", out, out.stat().st_size / 1024, ", ".join(games))
-    return out
+    template = (WEB / "rl_template.html").read_text(encoding="utf-8")
+    js = (WEB / "rl.js").read_text(encoding="utf-8")
+    outs = []
+    for page in ("rl-results", "rl-model"):
+        out = report_pages.write(page, report_pages.render(report_pages.only_page(template, page), page, payload, js), out_dir)
+        log.info("wrote %s (%.0f KB) for %s", out, out.stat().st_size / 1024, ", ".join(games))
+        outs.append(out)
+    return outs
 
 
 def main() -> None:
@@ -76,10 +74,10 @@ def main() -> None:
     p.add_argument("--open", action="store_true")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    path = build()
+    paths = build()
     if args.open:
         import webbrowser
-        webbrowser.open(path.as_uri())
+        webbrowser.open(paths[0].as_uri())
 
 
 if __name__ == "__main__":

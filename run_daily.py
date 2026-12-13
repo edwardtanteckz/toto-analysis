@@ -7,6 +7,7 @@ import logging
 import traceback
 
 import eda_report
+import report_pages
 import results_alert
 import update_db
 from analysis import picks
@@ -39,7 +40,7 @@ def main() -> None:
         errors.append("Picks failed:\n" + traceback.format_exc(limit=2))
 
     try:
-        if any(added.values()) or new_picks or not eda_report.REPORT_PATH.exists():
+        if any(added.values()) or new_picks or not all((report_pages.REPORTS / report_pages.FILE[pg]).exists() for pg in eda_report.ANALYZER_PAGES):
             eda_report.build()
     except Exception:
         log.exception("report build failed")

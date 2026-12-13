@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RL Agent · Singapore Pools Analyzer</title>
+<title>__TITLE__ · Deep RL agent · Singapore Pools Analyzer</title>
 <style>__BASE_CSS__
 /* ---------------- RL page */
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 2px 10px;
@@ -34,48 +34,13 @@
 </style>
 </head>
 <body>
-<nav class="topnav" aria-label="Main">
-  <div class="topnav-in">
-    <a class="brand" id="brand-link" href="./">
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-        <path fill="currentColor" fill-rule="evenodd" d="M2 4h28v19H2zM4.5 6.5v14h23v-14z"/>
-        <path fill="currentColor" d="M12 23h8l1 4h-10zM8 27h16v2H8z"/>
-        <rect x="7" y="9" width="18" height="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
-        <path d="M7 11.6h18" stroke="currentColor" stroke-width="1.6"/>
-        <circle cx="16" cy="15.1" r="2.3" fill="none" stroke="currentColor" stroke-width="1.5"/>
-      </svg>
-      <span>Singapore Pools Analyzer</span>
-    </a>
-    <div class="seg" role="tablist" aria-label="Game">
-      <button class="tab" role="tab" aria-selected="true" data-game="toto"><span class="tab-name">Toto (6/49)</span><span class="tab-next">RL agent</span></button>
-      <button class="tab" role="tab" aria-selected="false" tabindex="-1" data-game="fourd"><span class="tab-name">4D</span><span class="tab-next">RL agent</span></button>
-    </div>
-    <button class="theme-btn" id="theme" type="button" aria-label="Toggle Theme">
-      <svg viewBox="0 0 34 22" aria-hidden="true">
-        <rect x="0" y="0" width="34" height="22" rx="11" fill="currentColor"/>
-        <circle cx="11" cy="11" r="7.5" fill="var(--knob)"/>
-      </svg>
-      <span class="label">Toggle Theme</span>
-    </button>
-  </div>
-</nav>
-
-<div class="shell">
-<aside class="side">
-  <div class="side-in" role="tablist" aria-label="Section" aria-orientation="vertical">
-    <button class="stab" role="tab" data-sec="results" aria-selected="true">
-      <span class="stab-name">Training results</span><span class="stab-sub">Fine-tuning curves and the test verdict</span></button>
-    <button class="stab" role="tab" data-sec="model" aria-selected="false" tabindex="-1">
-      <span class="stab-name">How the model works</span><span class="stab-sub">State, network, reward, PPO, PBT</span></button>
-    <a class="side-link" id="back-link" href="./">← Back to the analyzer</a>
-  </div>
-</aside>
+__NAV__
 
 <main class="wrap">
   <div id="nogl" class="nogl" hidden>WebGL is unavailable in this browser, so the charts can't render. Tables are still shown.</div>
 
   <!-- ============================ RESULTS ============================ -->
-  <section class="grid" data-panel="results" role="tabpanel" aria-label="Training results">
+  <section class="grid" data-panel="rl/rl-results" aria-label="Training results">
     <div class="card c12">
       <div class="card-head"><div><h2 id="r-title">Verdict</h2></div><span class="status" id="r-status"></span></div>
       <p class="verdict-text" id="r-verdict"></p>
@@ -132,7 +97,7 @@
   </section>
 
   <!-- ============================ MODEL ============================ -->
-  <section class="grid model" data-panel="model" role="tabpanel" aria-label="How the model works" hidden>
+  <section class="grid model" data-panel="rl/rl-model" aria-label="How the model works">
     <div class="card c12">
       <h2>In one paragraph</h2>
       <p>The agent is a small neural network that looks at the recent history of draws and decides which ticket to buy.
@@ -207,6 +172,12 @@ where ρ = π_new(ticket) / π_old(ticket)</span>
       <p>The clip ε stops one batch from moving the policy too far; the entropy term H (weight c_e) rewards staying spread out,
         which prevents the agent from locking onto a few numbers that got lucky in one batch. Rewards are capped at the
         <code>reward_clip</code> hyperparameter and scaled ×0.1 so that a single rare big win can't swamp a batch.</p>
+      <p><b>Entropy floor.</b> The first 6-hour run showed the agents collapsing onto a handful of tickets that happened to
+        hit big prizes in the validation years, then losing badly on new draws. Every agent now pays a steep penalty
+        (weight 10 per nat) whenever its policy is less spread out than <b>90% of the maximum entropy</b> (TOTO: the first
+        pick over 49 numbers; 4D: the 4 digit choices). An agent that still drops below the floor can't be copied by PBT
+        or kept as the best checkpoint.</p>
+      <span class="formula">L += 10 · max(0, 0.9 · H_max − H(π))</span>
     </div>
     <div class="card c6">
       <h2>6 · Fine-tuning during training: PBT</h2>
@@ -263,6 +234,8 @@ where ρ = π_new(ticket) / π_old(ticket)</span>
 <script>
 const RL = __DATA__;
 </script>
-<script>__RL_JS__</script>
+<script>const PAGE = "__PAGE__";</script>
+<script>__NAV_JS__</script>
+<script>__PAGE_JS__</script>
 </body>
 </html>

@@ -12,11 +12,14 @@ digits, one softmax per position.
 """
 from __future__ import annotations
 
+import math
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
 TOTO_K = 6
+MAX_ENTROPY = {"toto": math.log(49), "fourd": 4 * math.log(10)}  # uniform policy
 
 
 class Policy(nn.Module):
@@ -154,12 +157,17 @@ def ppo_update(net: Policy, opt: torch.optim.Optimizer, game: str, x: torch.Tens
         ratio = (lp - old_lp).exp()
         pg = -torch.min(ratio * adv, ratio.clamp(1 - hp["clip_eps"], 1 + hp["clip_eps"]) * adv).mean()
         vl = F.mse_loss(v.unsqueeze(1).expand_as(ret), ret)
-        ent = entropy(logits).mean()
-        loss = pg + hp["value_coef"] * vl - hp["entropy_coef"] * ent
+        ent_s = entropy(logits)
+        ent = ent_s.mean()
+        # entropy floor: a steep penalty for every state whose policy is more concentrated than the floor, so an
+        # agent cannot collapse onto a few tickets that happened to win big on the draws it has seen
+        floor = hp["entropy_floor"] * MAX_ENTROPY[game]
+        floor_pen = F.relu(floor - ent_s).mean()
+        loss = pg + hp["value_coef"] * vl - hp["entropy_coef"] * ent + hp["entropy_floor_coef"] * floor_pen
         opt.zero_grad(set_to_none=True)
         loss.backward()
         gn = nn.utils.clip_grad_norm_(net.parameters(), hp["max_grad_norm"])
         opt.step()
-        stats = {"policy_loss": pg.item(), "value_loss": vl.item(), "entropy": ent.item(), "grad_norm": float(gn),
+        stats = {"policy_loss": pg.item(), "value_loss": vl.item(), "entropy": ent.item(), "floor_penalty": floor_pen.item(), "grad_norm": float(gn),
                  "approx_kl": (old_lp - lp).mean().item(), "clip_frac": ((ratio - 1).abs() > hp["clip_eps"]).float().mean().item()}
     return stats

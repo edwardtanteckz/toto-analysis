@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Build reports/eda.html: runs the randomness analysis and embeds it in a WebGL report.
+"""Build the analyzer pages: reports/index.html (Picks & Results), luck.html (Pick analysis), eda.html (EDA).
 
-The EDA tab has a filter (all data / current year / current month across all years), so every
+All three share web/template.html; each page keeps only its own sections (see report_pages.py for the shared
+navbar and rail). The EDA page has a filter (all data / current year / current month across all years), so every
 analysis is run once per filter scope. "Current" is the build date in Singapore time.
 """
 from __future__ import annotations
@@ -14,12 +15,13 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import report_pages
 from analysis import picks, stats
 from sgpools import db
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
-REPORT_PATH = ROOT / "reports" / "eda.html"
+ANALYZER_PAGES = ("picks", "luck", "eda")
 MIN_SCOPE_DRAWS = 12  # below this a scope's tests are meaningless (e.g. early January); the filter disables it
 log = logging.getLogger("eda_report")
 
@@ -57,7 +59,7 @@ def scoped(game: str, draws: list[dict], analyse, sims: int, today: date) -> dic
     return out
 
 
-def build(sims: int = stats.MC_SIMS, out: Path = REPORT_PATH) -> Path:
+def build(sims: int = stats.MC_SIMS, out_dir: Path = report_pages.REPORTS) -> list[Path]:
     conn = db.connect()
     try:
         toto, fourd = stats.load_toto(conn), stats.load_fourd(conn)
@@ -76,17 +78,17 @@ def build(sims: int = stats.MC_SIMS, out: Path = REPORT_PATH) -> Path:
         "mc_sims": sims, "picks": picks_data,
     })
 
-    html = (WEB / "template.html").read_text(encoding="utf-8")
+    template = (WEB / "template.html").read_text(encoding="utf-8")
     payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
-    html = (html.replace("__BASE_CSS__", (WEB / "base.css").read_text(encoding="utf-8"))
-                .replace("__CHARTS_JS__", (WEB / "charts.js").read_text(encoding="utf-8"))
-                .replace("__APP_JS__", (WEB / "app.js").read_text(encoding="utf-8"))
-                .replace("__GENERATED__", datetime.now().strftime("%d %b %Y %H:%M"))
-                .replace("__DATA__", payload))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(html, encoding="utf-8")
-    log.info("wrote %s (%.0f KB)", out, out.stat().st_size / 1024)
-    return out
+    app_js = (WEB / "app.js").read_text(encoding="utf-8")
+    outs = []
+    for page in ANALYZER_PAGES:
+        html = report_pages.render(report_pages.only_page(template, page), page, payload, app_js)
+        out = report_pages.write(page, html, out_dir)
+        log.info("wrote %s (%.0f KB)", out, out.stat().st_size / 1024)
+        outs.append(out)
+    return outs
+
 
 
 def main() -> None:
@@ -95,10 +97,10 @@ def main() -> None:
     p.add_argument("--open", action="store_true", help="open the report in the browser")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    path = build(args.sims)
+    paths = build(args.sims)
     if args.open:
         import webbrowser
-        webbrowser.open(path.as_uri())
+        webbrowser.open(paths[0].as_uri())
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Pre-draw number picks: 5 TOTO sets and 5 4D numbers per draw, each from a labelled lens.
+"""Pre-draw number picks: 5 TOTO sets and 6 4D numbers per draw, each from a labelled lens (the last is the RL agent).
 
 Honest framing: draws are fair, so every TOTO set has the same 1 in 13,983,816 jackpot
 chance, and every 4D number has the same odds and fixed payout. The only lever analysis has
@@ -26,6 +26,12 @@ FOURD_DRAW_DAYS = {2, 5, 6}                    # Wed, Sat, Sun
 DRAW_TIME = time(18, 30)
 
 # Prior popularity (log-scale bump) from published lotto-player studies: birthdays and lucky numbers.
+# Lenses no longer generated; their stored picks are removed. TOTO "Posterior mean" with a flat prior ranked
+# numbers exactly like raw counts, so it always repeated "Most common".
+RETIRED = {"toto": ("Posterior mean",)}
+# Lenses recomputed on every run until their draw is scored: the RL agent's pick follows the latest trained model.
+REFRESH = ("RL agent",)
+
 LUCKY = {8: 0.03, 18: 0.03, 28: 0.03, 38: 0.02, 48: 0.01, 7: 0.02, 9: 0.015, 3: 0.01, 6: 0.01, 13: -0.01}
 
 
@@ -201,11 +207,6 @@ def _toto_sets(conn, draw_date: date, salt: int) -> list[dict]:
     # 4) most common: the 6 numbers drawn most often so far (ties -> lower number)
     order = np.argsort(-counts, kind="stable")
     common = sorted(int(i) + 1 for i in order[:6])
-    # 5) closest to the posterior mean: Dirichlet(1 + counts) mean = (1 + count) / (49 + total draws x 6),
-    #    the 6 highest means. With a flat prior this ranks numbers exactly like raw counts, so over the
-    #    same history it usually equals set 4 (it can differ only through ties).
-    post_mean = (1 + counts) / (49 + counts.sum())
-    pm = sorted(int(i) + 1 for i in np.argsort(-post_mean, kind="stable")[:6])
     top_c = ", ".join(f"{n} ({int(counts[n - 1])}x)" for n in common)
     exp_c = counts.sum() / 49
 
@@ -220,12 +221,7 @@ def _toto_sets(conn, draw_date: date, salt: int) -> list[dict]:
         {"lens": "Most common", "numbers": common,
          "rationale": f"The 6 numbers drawn most often in {len(draws):,} 6/49 draws: {top_c}; a fair machine averages {exp_c:.0f} each. "
                       "Past frequency doesn't change future odds."},
-        {"lens": "Posterior mean", "numbers": pm,
-         "rationale": f"The 6 numbers with the highest posterior mean probability (flat Dirichlet prior + all draws), "
-                      f"{min(post_mean[n - 1] for n in pm) * 6:.4f}–{max(post_mean[n - 1] for n in pm) * 6:.4f} per draw "
-                      f"vs 6/49 = {6 / 49:.4f} if fair. "
-                      "With a flat prior this ranks numbers like raw frequency, so it usually matches Most common."},
-    ]
+    ] + _rl_set(conn, "toto", draw_date)
 
 
 # ---------------------------------------------------------------- 4D lenses
@@ -284,8 +280,32 @@ def _fourd_sets(conn, draw_date: date, salt: int) -> list[dict]:
          "rationale": "Each position's digit with the highest posterior mean probability (flat Dirichlet prior + all draws): "
                       + ", ".join(f"pos {p + 1} '{out[4][p]}' {post[p][int(out[4][p])]:.4f}" for p in range(4))
                       + " vs 0.1000 if fair."},
-    ]
+    ] + _rl_set(conn, "fourd", draw_date)
 
+
+def _rl_set(conn, game: str, draw_date: date) -> list[dict]:
+    """The deep RL agent's most likely ticket (models/rl_<game>.npz, see train_rl.py). Empty if no model is exported."""
+    try:
+        from rl import infer
+        got = infer.pick(conn, game, draw_date)
+    except Exception:  # a missing or broken model must never stop the daily picks
+        return []
+    if got is None:
+        return []
+    m = got["meta"]
+    perf = ""
+    if m.get("test_return") is not None:
+        perf = (f" On unseen 2025+ draws it returned {m['test_return'] * 100:+.0f}% per $1 vs "
+                f"{m['test_random'] * 100:+.0f}% for a random ticket.")
+    if game == "toto":
+        p = got["probs"]
+        top = f"its 6 most likely numbers (first-pick chance {min(p[n - 1] for n in got['numbers']) * 100:.1f}–{max(p[n - 1] for n in got['numbers']) * 100:.1f}% each vs 2.0% uniform)"
+    else:
+        p = got["probs"]
+        top = "its most likely digit in each position (" + ", ".join(f"{p[i][int(d)] * 100:.0f}%" for i, d in enumerate(got["numbers"])) + " vs 10% uniform)"
+    return [{"lens": "RL agent", "numbers": got["numbers"],
+             "rationale": f"Deep reinforcement-learning agent (PPO + Population Based Training), {top}.{perf} "
+                          "It can't predict a random draw; see the RL pages."}]
 
 # ---------------------------------------------------------------- draw dates
 def next_fourd_date(now: datetime | None = None) -> date:
@@ -315,6 +335,10 @@ def get_picks(conn, game: str, draw_date: date) -> list[dict]:
 
 def ensure(conn, game: str, draw_date: date, regenerate: bool = False) -> bool:
     """Create picks for (game, draw_date) if missing. Returns True if new picks were written."""
+    retired = RETIRED.get(game, ())
+    if retired:
+        with conn:
+            conn.execute(f"DELETE FROM picks WHERE game=? AND lens IN ({','.join('?' * len(retired))})", (game, *retired))
     existing = get_picks(conn, game, draw_date)
     gen = _toto_sets if game == "toto" else _fourd_sets
     if existing and not regenerate:
@@ -322,7 +346,17 @@ def ensure(conn, game: str, draw_date: date, regenerate: bool = False) -> bool:
         # published stay as they are. Never touch a draw that has been scored.
         if any(r["result"] for r in existing):
             return False
-        sets = gen(conn, draw_date, existing[0]["salt"])
+        salt = existing[0]["salt"]
+        sets = gen(conn, draw_date, salt)
+        fresh = {s["lens"]: s for s in sets}
+        # a refreshable lens is replaced only when its pick changed (new model), or dropped if it is gone
+        stale = [r for r in existing if r["lens"] in REFRESH
+                 and (r["lens"] not in fresh or r["numbers"] != fresh[r["lens"]]["numbers"])]
+        if stale:
+            with conn:
+                conn.executemany("DELETE FROM picks WHERE game=? AND draw_date=? AND lens=?",
+                                 [(game, draw_date.isoformat(), r["lens"]) for r in stale])
+            existing = [r for r in existing if r not in stale]
         have = {r["lens"] for r in existing}
         new = [s for s in sets if s["lens"] not in have]
         if not new:
@@ -330,8 +364,9 @@ def ensure(conn, game: str, draw_date: date, regenerate: bool = False) -> bool:
         with conn:
             conn.executemany(
                 "INSERT INTO picks (game, draw_date, set_no, lens, numbers, rationale, salt, created_at) VALUES (?,?,?,?,?,?,?,?)",
-                [(game, draw_date.isoformat(), len(existing) + i, s["lens"], json.dumps(s["numbers"]), s["rationale"],
-                  existing[0]["salt"], db.now()) for i, s in enumerate(new, 1)])
+                [(game, draw_date.isoformat(), max((r["set_no"] for r in existing), default=0) + i, s["lens"],
+                  json.dumps(s["numbers"]), s["rationale"],
+                  salt, db.now()) for i, s in enumerate(new, 1)])
         return True
     salt = (max(r["salt"] for r in existing) + 1) if existing else 0
     sets = gen(conn, draw_date, salt)

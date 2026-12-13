@@ -2,13 +2,13 @@
 (function () {
   "use strict";
   const W = window.WGLCharts;
-  const $ = (id) => document.getElementById(id);
+  const $ = (id) => document.getElementById(id) || document.createElement("div");  // other page's elements
   const fmt = (v, d = 0) => Number(v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
   const pct = (v, d = 1) => (v == null ? "–" : (v >= 0 ? "+" : "−") + fmt(Math.abs(v) * 100, d) + "%");
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const WORKER_COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)",
     "var(--div-pos)", "var(--warn)", "var(--text-3)"];
-  const GAME_NAME = { toto: "TOTO", fourd: "4D" }, GAME_HASH = { toto: "toto", fourd: "4d" };
+  const GAME_NAME = { toto: "TOTO", fourd: "4D" };
   const HP_LABEL = { learning_rate: "Learning rate", entropy_coef: "Entropy coefficient", clip_eps: "PPO clip ε", value_coef: "Value-loss coefficient",
     max_grad_norm: "Max gradient norm", weight_decay: "Weight decay", reward_clip: "Reward clip ($)", batch_draws: "Batch size (draws)",
     tickets_per_draw: "Tickets per draw", ppo_epochs: "PPO epochs", hidden: "Hidden width", layers: "Hidden layers" };
@@ -17,48 +17,21 @@
     grad_norm: "Gradient norm", train_matches: "Avg numbers matched (training)", val_matches: "Avg numbers matched (validation)" };
   const fmtHp = (k, v) => (typeof v !== "number" ? String(v) : Number.isInteger(v) ? fmt(v) : Math.abs(v) < 0.01 ? v.toExponential(2) : fmt(v, k === "reward_clip" ? 0 : 3));
 
-  // ---------------- theme (same behaviour as the analyzer)
-  $("theme").addEventListener("click", () => {
-    const root = document.documentElement;
-    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-    root.dataset.theme = dark ? "light" : "dark";
-    W.renderAll();
-  });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => W.renderAll());
   if (!W.supported()) $("nogl").hidden = false;
 
-  // ---------------- navigation: game (top) x section (left), in the hash: #toto/results, #4d/model
-  const games = Object.keys(RL);
-  const view = { game: games[0], sec: "results" };
-  const m = location.hash.slice(1).split("/");
-  if (m[0] === "4d" && RL.fourd) view.game = "fourd"; else if (m[0] === "toto" && RL.toto) view.game = "toto";
-  if (m[1] === "model") view.sec = "model";
-  const gameTabs = [...document.querySelectorAll(".seg .tab")], secTabs = [...document.querySelectorAll(".side .stab")];
-  gameTabs.forEach((b) => { if (!RL[b.dataset.game]) { b.disabled = true; b.querySelector(".tab-next").textContent = "not trained yet"; } });
+  // ---------------- navigation: shared nav (nav.js); this page shows one game at a time (#toto / #4d)
+  const view = { game: RL[NAV.game] ? NAV.game : RL[NAV.upcoming] ? NAV.upcoming : Object.keys(RL)[0], sec: PAGE };
+  document.querySelectorAll(".seg .tab").forEach((b) => { if (!RL[b.dataset.game]) { b.disabled = true; b.title = "Not trained yet"; } });
   const G = () => RL[view.game];
+  const panels = [...document.querySelectorAll("[data-panel]")];
 
   function show() {
-    const mark = (list, key) => list.forEach((b) => { const on = b.dataset[key] === view[key]; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
-    mark(gameTabs, "game"); mark(secTabs, "sec");
-    document.querySelectorAll("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== view.sec; });
-    const hash = `#${GAME_HASH[view.game]}/${view.sec}`;
-    if (location.hash !== hash) history.replaceState(null, "", hash);
-    $("back-link").href = $("brand-link").href = `./#${GAME_HASH[view.game]}/picks`;
+    NAV.set(view.game);
+    panels.forEach((p) => { p.hidden = p.dataset.panel !== "rl/" + view.sec; });
     fillText();
     W.renderAll();
   }
-  for (const [list, key] of [[gameTabs, "game"], [secTabs, "sec"]]) {
-    list.forEach((b, i) => {
-      b.addEventListener("click", () => { if (!b.disabled) { view[key] = b.dataset[key]; show(); } });
-      b.addEventListener("keydown", (e) => {
-        const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-        if (!d) return;
-        e.preventDefault();
-        const n = list[(i + d + list.length) % list.length];
-        if (!n.disabled) { n.focus(); n.click(); }
-      });
-    });
-  }
+  NAV.onChange((g) => { view.game = g; show(); });
 
   // ---------------- chart helpers
   const hoursTicks = (hi) => W.niceTicks(0, hi, 6, (v) => fmt(v, hi < 0.1 ? 3 : hi < 1 ? 2 : hi < 5 ? 1 : 0) + "h");
@@ -226,7 +199,8 @@
     const call = dl > 0 ? `<b>beat</b> a random ticket on the test draws (95% CI of the difference ${pct(dl, 1)} to ${pct(dh, 1)}). With independent, uniform draws this is almost certainly luck plus payout-share effects, not prediction.`
       : dh < 0 ? `did <b>worse</b> than a random ticket on the test draws (95% CI of the difference ${pct(dl, 1)} to ${pct(dh, 1)}). What it learned from training and validation draws was noise that does not carry forward.`
       : `is <b>no different</b> from a random ticket on the test draws: the 95% CI of the difference (${pct(dl, 1)} to ${pct(dh, 1)}) includes zero.`;
-    return `After ${fmt(g.elapsed_h, g.elapsed_h < 1 ? 2 : 1)} hours and ${fmt(g.n_rounds)} rounds of training and fine-tuning, the best ${name} agent returns <b>${pct(t.agent_return, 1)}</b> per $1 on ${fmt(t.draws)} unseen draws, against <b>${pct(t.random_return, 1)}</b> for a random ticket. It ${call}`;
+    const cut = g.interrupted ? ` (the run stopped short of its ${fmt(g.budget_hours, 0)}-hour budget when the computer went to sleep; the saved best checkpoint was tested)` : "";
+    return `After ${fmt(g.elapsed_h, g.elapsed_h < 1 ? 2 : 1)} hours and ${fmt(g.n_rounds)} rounds of training and fine-tuning${cut}, the best ${name} agent returns <b>${pct(t.agent_return, 1)}</b> per $1 on ${fmt(t.draws)} unseen draws, against <b>${pct(t.random_return, 1)}</b> for a random ticket. It ${call}`;
   }
 
   function fillText() {
@@ -260,6 +234,9 @@
       ? "Probability of each number being the agent's first pick for the next draw. A flat profile at the dashed line would be a random ticket."
       : "Probability of each digit in each position for the next draw. A flat profile at 10% would be a random ticket.";
     for (const id of ["c-test", "c-policy", "c-pop"]) $(id).hidden = !f;
+    // an interrupted run was finalized from its saved checkpoint: the last population is gone
+    const popCard = $("c-pop").closest(".card");
+    if (popCard) popCard.hidden = !!f && !(f.population_test || []).length;
     $("r-next").innerHTML = f ? `Agent's single most likely ticket for the draw after ${f.next_draw_after}: <b>${Array.isArray(f.next_pick) ? f.next_pick.join(" · ") : f.next_pick}</b>. It is no more likely to win than any other ticket.` : "";
     // hyperparameter selector + best table
     const keys = Object.keys(g.space);

@@ -13,6 +13,7 @@ draws (2025 onwards) against a uniformly random ticket.
     python train_rl.py --game toto --hours 6
     python train_rl.py --game fourd --hours 6
     python train_rl.py --game toto --rounds 3        # quick smoke test
+    python train_rl.py --game toto --finalize        # test the saved best checkpoint of an interrupted run
 
 Writes data/rl/<game>.json after every round (the report reads it, so it can show a run in progress)
 and the best weights to models/rl_<game>_best.pt.
@@ -60,6 +61,7 @@ SPACE = {
     "layers":           {"kind": "arch", "values": [1, 2, 3], "desc": "Depth of the per-item scorer"},
 }
 FIXED = {
+    "entropy_floor": 0.9, "entropy_floor_coef": 10.0,
     "item_embedding_dim": 8, "adam_betas": [0.9, 0.999], "reward_scale": 0.1, "advantage_norm": "per batch",
     "discount_gamma": "n/a (one-step episodes: a ticket cannot change future draws)",
 }
@@ -167,7 +169,8 @@ class Trainer:
                 old_lp = self.logprob(logits, acts)
                 pay, k = self.payout(rows, acts)
             ret = (pay.clamp(max=hp["reward_clip"]) - 1.0) * FIXED["reward_scale"]
-            last = A.ppo_update(w.net, w.opt, self.game, x, acts, ret, old_lp, hp)
+            last = A.ppo_update(w.net, w.opt, self.game, x, acts, ret, old_lp,
+                                {**hp, "entropy_floor": FIXED["entropy_floor"], "entropy_floor_coef": FIXED["entropy_floor_coef"]})
             pays.append(pay.mean().item())
             matches.append(k.float().mean().item())
             w.updates += 1
@@ -258,10 +261,13 @@ def run(game: str, hours: float | None, rounds: int | None, seed: int = 0) -> Pa
             tr = T.train_round(w)
             ev = T.evaluate(w.net, "val")
             w.last = ev["return"]
+            # agents below the entropy floor (with 2% slack) can't be copied or kept as the best checkpoint
+            w.ok = ev["entropy"] >= 0.98 * FIXED["entropy_floor"] * A.MAX_ENTROPY[game]
+            w.fit = ev["return"] if w.ok else ev["return"] - 1e6
             rows.append({"w": w.id, "updates": w.updates, "val_return": ev["return"], "val_matches": ev["matches"],
-                         "entropy": ev["entropy"], **{k: round(v, 6) for k, v in tr.items()},
+                         "entropy": ev["entropy"], "above_floor": w.ok, **{k: round(v, 6) for k, v in tr.items()},
                          "hp": {k: (round(v, 8) if isinstance(v, float) else v) for k, v in w.hp.items()}})
-            if ev["return"] > best_val:
+            if w.ok and ev["return"] > best_val:
                 best_val = ev["return"]
                 torch.save({"state": w.net.state_dict(), "hp": w.hp, "game": game, "n_items": T.n_items,
                             "n_feat": T.n_feat, "round": r, "worker": w.id, "lineage": w.lineage}, model_path)
@@ -269,7 +275,7 @@ def run(game: str, hours: float | None, rounds: int | None, seed: int = 0) -> Pa
                                "hp": dict(w.hp), "lineage": list(w.lineage)}
         # exploit / explore
         if r >= PBT["min_rounds_before_exploit"]:
-            ranked = sorted(pop, key=lambda w: w.last)
+            ranked = sorted(pop, key=lambda w: w.fit)
             n = max(1, int(len(pop) * PBT["truncation"]))
             for loser in ranked[:n]:
                 winner = rng.choice(ranked[-n:])
@@ -287,7 +293,12 @@ def run(game: str, hours: float | None, rounds: int | None, seed: int = 0) -> Pa
             log.info("%s round %d (%.2fh): val return best %.4f mean %.4f (random %.4f), best so far %.4f",
                      game, r, elapsed / 3600, max(vals), float(np.mean(vals)), base_val["return"], best_val)
 
-    # ---- final: held-out test, once, for the best-by-validation checkpoint and the final population
+    return finalize(T, doc, model_path, out_path, pop, started)
+
+
+def finalize(T: "Trainer", doc: dict, model_path: Path, out_path: Path, pop: list, started: float | None) -> Path:
+    """Held-out test, once, for the best-by-validation checkpoint (and the final population when it is still in memory)."""
+    game, D, device = doc["game"], T.D, T.device
     ck = torch.load(model_path, map_location=device)
     best = A.Policy(T.n_items, T.n_feat, ck["hp"]["hidden"], ck["hp"]["layers"]).to(device)
     best.load_state_dict(ck["state"])
@@ -320,11 +331,22 @@ def run(game: str, hours: float | None, rounds: int | None, seed: int = 0) -> Pa
     doc["final"] = final
     doc["status"] = "finished"
     doc["finished"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    doc["elapsed_h"] = (time.time() - started) / 3600
+    if started is not None:
+        doc["elapsed_h"] = (time.time() - started) / 3600
     write_json(out_path, doc)
     log.info("%s finished: test return agent %.4f vs random %.4f (diff 95%% CI %s)", game, final["test"]["agent_return"],
              final["test"]["random_return"], final["test"]["diff_ci"])
     return out_path
+
+
+def finalize_saved(game: str, seed: int = 0) -> Path:
+    """Finish a run that was cut short: test the saved best checkpoint. The last population is gone, so no population test."""
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    out_path, model_path = OUT_DIR / f"{game}.json", MODEL_DIR / f"rl_{game}_best.pt"
+    doc = json.loads(out_path.read_text(encoding="utf-8"))
+    doc["interrupted"] = True
+    log.info("%s: finalizing an interrupted run (%.2fh of %s, %d rounds)", game, doc.get("elapsed_h", 0), doc.get("budget_hours"), len(doc["rounds"]))
+    return finalize(Trainer(game, device, seed), doc, model_path, out_path, [], None)
 
 
 def main() -> None:
@@ -333,10 +355,14 @@ def main() -> None:
     p.add_argument("--hours", type=float, help="wall-clock training budget")
     p.add_argument("--rounds", type=int, help="stop after this many PBT rounds (smoke tests)")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--finalize", action="store_true", help="only test the saved best checkpoint of an interrupted run")
     args = p.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    if args.finalize:
+        finalize_saved(args.game, args.seed)
+        return
     if not args.hours and not args.rounds:
         p.error("give --hours or --rounds")
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     run(args.game, args.hours, args.rounds, args.seed)
 
 

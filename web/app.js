@@ -2,7 +2,9 @@
 (function () {
   "use strict";
   const W = window.WGLCharts;
-  const $ = (id) => document.getElementById(id);
+  // Each page holds only its own sections; a missing element gets a detached stand-in, so code for other
+  // pages runs harmlessly (charts on it never render: they skip zero-width hosts).
+  const $ = (id) => document.getElementById(id) || document.createElement("div");
   const T = DATA.toto, F = DATA.fourd, PK = DATA.picks, SC = DATA.scope;
   const fmt = (v, d = 0) => Number(v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
   const fmtP = (p) => (p == null || isNaN(p) ? "–" : p < 0.001 ? "<0.001" : p.toFixed(3));
@@ -17,21 +19,13 @@
   const DIVERGING_LEGEND = [{ label: "fewer than fair", color: "var(--div-neg)" }, { label: "as expected", color: "var(--div-mid)" },
     { label: "more than fair", color: "var(--div-pos)" }];
 
-  // ---------------- theme: follows the system until toggled (not remembered, so a reload follows the system again)
-  $("theme").addEventListener("click", () => {
-    const root = document.documentElement;
-    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-    root.dataset.theme = dark ? "light" : "dark";
-    W.renderAll();
-  });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => W.renderAll());
   if (!W.supported()) $("nogl").hidden = false;
 
   // ================================================================ EDA filter scope
   // "year" = current calendar year, "month" = current month in every year, "all" = everything.
   // A scope with too few draws (early January) is disabled for that game and falls back to all data.
   const SCOPE_IDS = ["year", "all", "month"];
-  const view = { game: "toto", sec: "picks", scope: "all" };
+  const view = { game: "toto", sec: PAGE, scope: "all" };
   const scopeOk = (G, id) => !G.scopes[id].too_few;
   const scopeOf = (G) => (scopeOk(G, view.scope) ? view.scope : "all");
   const inScope = (iso, sc) => sc === "all" || (sc === "year" ? Number(iso.slice(0, 4)) === SC.year : Number(iso.slice(5, 7)) === SC.month);
@@ -72,66 +66,20 @@
     });
   });
 
-  // ================================================================ navigation: game (top) x section (left rail)
-  // State lives in the URL hash, e.g. #4d/eda/year, so a view can be bookmarked or shared.
-  const SECS = ["picks", "luck", "eda"], GAME_HASH = { toto: "toto", fourd: "4d" };
-  const gameTabs = [...document.querySelectorAll(".seg .tab")];
-  const secTabs = [...document.querySelectorAll(".side .stab")];
+  // ================================================================ navigation
+  // One page per section (PAGE); the shared nav (nav.js) handles the game switch, rail links and the URL hash,
+  // e.g. eda.html#4d/year.
   const panels = [...document.querySelectorAll("[data-panel]")];
 
   function show() {
-    const mark = (list, key) => list.forEach((b) => {
-      const on = b.dataset[key] === view[key];
-      b.setAttribute("aria-selected", String(on));
-      b.tabIndex = on ? 0 : -1;
-    });
-    mark(gameTabs, "game");
-    mark(secTabs, "sec");
     panels.forEach((p) => { p.hidden = p.dataset.panel !== `${view.game}/${view.sec}`; });
     $("eda-filter").hidden = view.sec !== "eda";
     syncFilter();
-    const hash = `#${GAME_HASH[view.game]}/${view.sec}` + (view.sec === "eda" && view.scope !== "all" ? `/${view.scope}` : "");
-    if (location.hash !== hash) history.replaceState(null, "", hash);
+    NAV.set(view.game, view.sec === "eda" && view.scope !== "all" ? view.scope : "");
     W.renderAll();  // charts in hidden panels skip rendering, so draw the newly visible ones
   }
-  function wireTabs(list, key, keys) {
-    list.forEach((b, i) => {
-      b.addEventListener("click", () => { view[key] = b.dataset[key]; show(); });
-      b.addEventListener("keydown", (e) => {
-        const d = keys[e.key];
-        if (!d) return;
-        e.preventDefault();
-        const nb = list[(i + d + list.length) % list.length];
-        nb.click();
-        nb.focus();
-      });
-    });
-  }
-  wireTabs(gameTabs, "game", { ArrowLeft: -1, ArrowRight: 1 });
-  wireTabs(secTabs, "sec", { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1 });
 
-  // Next draw per game: the picks' draw date if it is still ahead (6.30pm SGT), else the next regular
-  // draw day (TOTO Mon/Thu, 4D Wed/Sat/Sun), in case the page is opened after a draw but before a rebuild.
-  const DRAW_DAYS = { toto: [1, 4], fourd: [0, 3, 6] };
-  const drawAt = (iso) => Date.parse(iso + "T18:30:00+08:00");
-  function nextDraw(game) {
-    const iso = PK[game] && PK[game].next && PK[game].next.date;
-    if (iso && drawAt(iso) > Date.now()) return iso;
-    for (let i = 0; i < 8; i++) {
-      const d = new Date(Date.now() + 8 * 3600e3 + i * 86400e3);  // Singapore wall-clock date
-      const day = d.toISOString().slice(0, 10);
-      if (DRAW_DAYS[game].includes(d.getUTCDay()) && drawAt(day) > Date.now()) return day;
-    }
-    return null;
-  }
-  const next = { toto: nextDraw("toto"), fourd: nextDraw("fourd") };
-  const upcoming = !next.fourd || (next.toto && next.toto <= next.fourd) ? "toto" : "fourd";
-  ["toto", "fourd"].forEach((g) => {
-    const btn = $("nav-" + g);
-    $("next-" + g).textContent = next[g] ? sgDate(next[g], { weekday: "short" }).replace(",", "") : "";
-    btn.classList.toggle("is-next", g === upcoming);
-    btn.title = next[g] ? `${g === upcoming ? "Next draw" : "Following draw"}: ${sgDate(next[g], { weekday: "long", year: "numeric" })}, 6.30pm` : "";
-  });
+  const next = NAV.next, upcoming = NAV.upcoming;  // next draw dates and the sooner game (nav.js)
 
   // ================================================================ shared chart/table builders
   function histSpec(hist, observed, title) {
@@ -586,7 +534,7 @@
       ["first", "second", "third"].map((k) => `<td><span class="digits">${d[k] || "–"}</span></td>`).join("") + "</tr>").join("") + "</tbody>";
 
   // ================================================================ Pick analysis: stored picks vs actual draws
-  const LENS_COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)"];
+  const LENS_COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)", "var(--div-pos)"];
 
   function binomCdf(k, n, p) { // P(X <= k)
     if (k < 0) return 0;
@@ -725,10 +673,9 @@
   });
 
   // ================================================================ initial view from the URL hash
-  const [hg, hs, hsc] = location.hash.slice(1).toLowerCase().split("/");
-  view.game = { toto: "toto", "4d": "fourd" }[hg] || upcoming;
-  view.sec = SECS.includes(hs) ? hs : "picks";
-  view.scope = SCOPE_IDS.includes(hsc) ? hsc : "all";
+  view.game = NAV.game || upcoming;
+  view.scope = SCOPE_IDS.includes(NAV.hashExtra[0]) ? NAV.hashExtra[0] : "all";
+  NAV.onChange((g) => { view.game = g; show(); });
   refreshEda();
   show();
 })();
