@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Scheduled job (GitHub Actions), mornings and 10pm SGT: update DB, score/generate picks, rebuild the
-EDA report, and send the post-draw results alert after every TOTO/4D draw (a missed 10pm alert goes out next morning)."""
+EDA report and the deep tests page, and send the post-draw results alert after every TOTO/4D draw (a missed 10pm alert goes out next morning)."""
 from __future__ import annotations
 
 import logging
 import traceback
 
+import deep_report
 import eda_report
 import report_pages
 import results_alert
@@ -45,6 +46,14 @@ def main() -> None:
     except Exception:
         log.exception("report build failed")
         errors.append("Report build failed:\n" + traceback.format_exc(limit=2))
+
+    # Deep tests page: only when there are new draws (it takes a few minutes), or if it has never been built.
+    try:
+        if any(added.values()) or not (report_pages.REPORTS / report_pages.FILE[deep_report.PAGE]).exists():
+            deep_report.build()
+    except Exception:
+        log.exception("deep tests build failed")
+        errors.append("Deep tests build failed:\n" + traceback.format_exc(limit=2))
 
     # The 10pm results alert after every draw also carries the next TOTO draw, its estimated prize and the picks.
     try:

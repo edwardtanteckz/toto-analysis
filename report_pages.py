@@ -1,4 +1,4 @@
-"""Shared page shell for the report: the 5 pages, the top navbar and the left rail.
+"""Shared page shell for the report: the 6 pages, the top navbar and the left rail.
 
 Every page is one self-contained HTML file in reports/ (index.html is Picks & Results). The navbar and rail
 come from web/nav.html, so they are identical on every page; only the current page's rail tab is marked.
@@ -20,6 +20,7 @@ PAGES = [
     ("picks", "index.html", "Picks & Results", "Next draw and the latest result", "Analyzer"),
     ("luck", "luck.html", "Pick analysis", "How well the picks have done", "Analyzer"),
     ("eda", "eda.html", "EDA", "Are the draws random?", "Analyzer"),
+    ("deep", "deep.html", "Deep tests", "NIST, ML, betting agents, Chinese calendar", "Analyzer"),
     ("rl-results", "rl-results.html", "Training results", "Fine-tuning curves and the test verdict", "Deep RL agent"),
     ("rl-model", "rl-model.html", "How the model works", "State, network, reward, PPO, PBT", "Deep RL agent"),
 ]

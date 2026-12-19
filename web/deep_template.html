@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ · Singapore Pools Analyzer</title>
+<style>__BASE_CSS__
+/* ---------------- Deep tests page */
+.verdict-text { font-size: 15px; line-height: 1.55; margin: 8px 0 12px; max-width: 900px; }
+.sec-head { grid-column: span 12; margin: 14px 0 -4px; }
+.sec-head h2 { font-size: 20px; margin: 0 0 2px; letter-spacing: -0.02em; }
+.sec-head p { margin: 0; color: var(--text-2); font-size: 13px; max-width: 900px; }
+.sec-no { display: inline-block; min-width: 26px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.control { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--series-3); background: var(--surface-0);
+  font-size: 13px; color: var(--text-2); }
+.control b { color: var(--text-1); }
+.kv td:first-child { color: var(--text-2); white-space: nowrap; }
+.how { color: var(--text-2); font-size: 13px; margin: 6px 0 0; max-width: 900px; }
+.how li { margin: 2px 0; }
+td .muted { display: block; }
+a.jump { color: inherit; }
+</style>
+</head>
+<body>
+__NAV__
+
+<main class="wrap">
+  <div id="nogl" class="nogl" hidden>WebGL is unavailable in this browser, so the charts can't render. Tables are still shown.</div>
+
+  <section class="grid" aria-label="Deep tests">
+    <!-- ============================ VERDICT ============================ -->
+    <div class="card c12">
+      <h2 id="v-title">Verdict</h2>
+      <p class="verdict-text" id="v-text"></p>
+      <div class="table-scroll"><table id="v-table"></table></div>
+      <p class="muted" id="v-note"></p>
+    </div>
+
+    <!-- ============================ 1 · BITS ============================ -->
+    <div class="sec-head" id="s-bits"><h2><span class="sec-no">1</span>Bit tests (NIST SP 800-22)</h2>
+      <p id="b-intro"></p></div>
+    <div class="card c8">
+      <h2>The battery</h2>
+      <p class="sub">The standard tests used to certify random number generators, run on the draws as a stream of bits.</p>
+      <div class="table-scroll"><table id="b-tests"></table></div>
+      <p class="control" id="b-control"></p>
+    </div>
+    <div class="card c4">
+      <h2>Running balance of 1s and 0s</h2>
+      <p class="sub">+1 for every 1 bit, −1 for every 0. A fair stream stays inside the band 95% of the time at any one point.</p>
+      <div class="chart" id="c-walk"></div>
+    </div>
+
+    <!-- ============================ 2 · EXACT ============================ -->
+    <div class="sec-head" id="s-exact"><h2><span class="sec-no">2</span>Lottery-exact tests</h2>
+      <p>A generator can pass every frequency test and still fail on combinations. These look past single numbers,
+        using the exact without-replacement model or simulated fair histories of the same length.</p></div>
+    <div class="card c8">
+      <h2>Combination and carry-over tests</h2>
+      <p class="sub" id="e-sub"></p>
+      <div class="table-scroll"><table id="e-tests"></table></div>
+    </div>
+    <div class="card c4">
+      <h2 id="e-chart-title"></h2>
+      <p class="sub" id="e-chart-sub"></p>
+      <div class="chart" id="c-exact"></div>
+    </div>
+
+    <!-- ============================ 3 · ML ============================ -->
+    <div class="sec-head" id="s-ml"><h2><span class="sec-no">3</span>ML distinguisher</h2>
+      <p>The sound way to use machine learning here. A model asked to predict the next draw will over-fit and pretend.
+        A model asked to <b>tell real draws from simulated fair draws</b> can only succeed if the real history has structure.
+        It is scored on draws it never saw; 50% means it cannot tell.</p></div>
+    <div class="card c6">
+      <h2>Can a neural network tell real from fair?</h2>
+      <p class="verdict-text" id="m-text"></p>
+      <div class="table-scroll"><table class="kv" id="m-table"></table></div>
+      <p class="control" id="m-control"></p>
+    </div>
+    <div class="card c6">
+      <h2>Held-out AUC vs fair histories</h2>
+      <p class="sub">Bars: the same training run on simulated fair histories in place of the real one. AUC 0.5 = no better than a coin.</p>
+      <div class="chart" id="c-ml"></div>
+    </div>
+
+    <!-- ============================ 4 · BETTING ============================ -->
+    <div class="sec-head" id="s-betting"><h2><span class="sec-no">4</span>Betting agents</h2>
+      <p id="t-intro"></p></div>
+    <div class="card c8">
+      <h2>Wealth of each agent, starting from $1</h2>
+      <p class="sub">Log scale. Crossing the dashed line ($20) would reject fairness at the 5% level, at any point, with no correction needed for watching over time.</p>
+      <div class="chart" id="c-bet"></div>
+      <p class="control" id="t-control"></p>
+    </div>
+    <div class="card c4">
+      <h2>The agents</h2>
+      <p class="sub" id="t-sub"></p>
+      <div class="table-scroll"><table id="t-agents"></table></div>
+    </div>
+
+    <!-- ============================ 5 · PRNG ============================ -->
+    <div class="sec-head" id="s-prng"><h2><span class="sec-no">5</span>Software-generator forensics</h2>
+      <p>Singapore Pools draws are physical, so nothing should show here. These are the attacks that break real software
+        generators (linear congruential generators, seeded library generators), pointed at <span id="p-seq"></span>.</p></div>
+    <div class="card c8">
+      <h2>Does it look like software?</h2>
+      <div class="table-scroll"><table id="p-tests"></table></div>
+      <p class="control" id="p-control"></p>
+    </div>
+    <div class="card c4">
+      <h2>Autocorrelation, lags 1–20</h2>
+      <p class="sub">Correlation between a draw's value and the value k draws later. Inside the band = nothing.</p>
+      <div class="chart" id="c-acf"></div>
+    </div>
+
+    <!-- ============================ 6 · CALENDAR ============================ -->
+    <div class="sec-head" id="s-calendar"><h2><span class="sec-no">6</span>Chinese calendar and stars</h2>
+      <p>Folk systems say some days favour some numbers. Each draw date is labelled with its lunar month, moon phase, zodiac
+        year, day animal, day element (五行), lunar mansion (二十八宿), day officer (值星), flying star (九星), Yellow/Black
+        Path and Western sign, then tested against the numbers drawn. <span id="k-missing"></span></p></div>
+    <div class="card c12" id="k-card-tests">
+      <h2>Does any calendar feature change what gets drawn?</h2>
+      <p class="sub" id="k-sub"></p>
+      <div class="table-scroll"><table id="k-tests"></table></div>
+    </div>
+    <div class="card c6" id="k-card-oos">
+      <h2>"Lucky numbers" in-sample vs out-of-sample</h2>
+      <p class="sub" id="k-oos-sub"></p>
+      <div class="chart" id="c-oos"></div>
+    </div>
+    <div class="card c6" id="k-card-heat">
+      <div class="card-head"><div><h2>Group × number heatmap</h2>
+        <p class="sub">z-score of each cell against what the totals predict. A real effect would show as a strong row; noise looks like confetti.</p></div>
+        <select id="k-sel" aria-label="Calendar feature"></select></div>
+      <div class="chart" id="c-heat"></div>
+    </div>
+    <div class="card c12" id="k-card-folk">
+      <h2>Lucky 8, unlucky 4</h2>
+      <div class="table-scroll"><table id="k-folk"></table></div>
+    </div>
+  </section>
+
+  <p class="muted" style="margin-top:24px">Generated __GENERATED__ by <code>python deep_report.py</code>. Methods: <code>analysis/deep/</code>.
+    Lottery draws are independent and designed to be uniform; this page measures how consistent the history is with that. It does not predict numbers.</p>
+</main>
+</div>
+
+<script>__CHARTS_JS__</script>
+<script>
+const DEEP = __DATA__;
+</script>
+<script>const PAGE = "__PAGE__";</script>
+<script>__NAV_JS__</script>
+<script>__PAGE_JS__</script>
+</body>
+</html>

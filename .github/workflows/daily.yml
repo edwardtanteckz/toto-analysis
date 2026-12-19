@@ -89,7 +89,7 @@ jobs:
         if: always() && hashFiles('reports/index.html') != '' && (github.event_name == 'schedule' || github.event_name == 'push' || inputs.mode == 'daily' || inputs.mode == 'dry-run-results-alert')
         run: |
           mkdir -p _site
-          cp reports/*.html _site/   # index (Picks & Results), luck, eda, rl-results, rl-model
+          cp reports/*.html _site/   # index (Picks & Results), luck, eda, deep, rl-results, rl-model
           touch _site/.nojekyll
 
       - name: Upload Pages artifact

@@ -22,7 +22,7 @@ Exploratory analysis of Singapore Pools **TOTO** (6/49) and **4D** results:
 
 ## The report
 
-Five self-contained pages in `reports/` with dependency-free **WebGL** charts (`web/charts.js`). Every page has the
+Six self-contained pages in `reports/` with dependency-free **WebGL** charts (`web/charts.js`). Every page has the
 same top bar (switches game, TOTO / 4D, and opens on whichever draws next) and left rail (links the pages); the game
 travels between pages in the URL hash, e.g. `luck.html#4d`.
 
@@ -31,6 +31,7 @@ travels between pages in the URL hash, e.g. `luck.html#4d`.
 | **Picks & Results** (`index.html`) | Picks for the next draw, the last draw vs the picks (with a link to the official result), recent draws (4D: top 3 prizes) |
 | **Pick analysis** (`luck.html`) | *How lucky are the picks?* Prizes won vs expected, luck percentile, performance by method, matched numbers vs the exact expected distribution (4D: closest near-miss across all 23 winners), running profit/loss per lens at $1 a set, every pick vs its draw. TOTO also shows the estimated popularity of each number with players |
 | **EDA** (`eda.html`) | “Is it random?” Number/digit frequency with Monte Carlo bands, a period heatmap and top-3 table, Bayesian Dirichlet–multinomial posteriors with Bayes factors, randomness tests (chi-square, runs, KS on sums, lag-1 serial correlation, gap test, pair co-occurrence, 4D digit/pattern/repeat tests) with Benjamini–Hochberg correction, and their null distributions |
+| **Deep tests** (`deep.html`) | Six harder looks at the same question, most with a planted-flaw control: NIST SP 800-22 bit tests on an exactly-uniform bitstream built from the draws; lottery-exact tests (all pairs and triples, order statistics, carry-over); an ML distinguisher (can a neural network tell real draws from simulated fair ones on held-out data?); betting agents paid at fair odds (anytime-valid e-values); software-generator forensics (autocorrelation, hidden period, LCG fit, seed replay); Chinese calendar and star features (lunar month, zodiac, 五行, 二十八宿, 值星, 九星) vs the numbers drawn, with an out-of-sample check. One Benjamini–Hochberg correction across every test on the page |
 | **RL: Training results** (`rl-results.html`) | The deep RL agent's training: validation return per agent, every hyperparameter as PBT tunes it, fine-tuning events, diagnostics, the held-out test verdict, what the agent learned, best hyperparameters |
 | **RL: How the model works** (`rl-model.html`) | Environment, state features, network, ticket sampling, PPO, PBT, the entropy floor, scoring, and every hyperparameter |
 
@@ -51,6 +52,7 @@ python update_db.py --backfill-years 2     # first load (~10 min, 1 request/sec)
 python update_db.py --toto-history --fourd-history   # TOTO since 6/49 began (Oct 2014), 4D since Jan 2000 (~1.5 h; resumable)
 python eda_report.py --open                # build index/luck/eda.html and open (~1 min; --sims 300 for a quick preview)
 cp .env.example .env && chmod 600 .env     # local runs only: Telegram and/or Slack settings
+python deep_report.py --open               # build deep.html (about 2 min; --quick for a faster preview)
 python make_picks.py --show                # picks for the next TOTO and 4D draws
 python -m sgpools.notify --test           # send a test message now
 python results_alert.py --latest --dry-run  # preview the post-draw results alert for the latest draw
@@ -69,10 +71,28 @@ python results_alert.py --latest --dry-run  # preview the post-draw results aler
 | `results_alert.py` | 10pm post-draw results + pick hits for TOTO and 4D, then the upcoming draws (deduped via `result_alerts`) |
 | `run_daily.py` | Scheduled entrypoint: update → score/generate picks → rebuild report → alert; sends errors as a notification |
 | `eda_report.py`, `web/template.html`, `web/app.js` | Analyzer pages (runs the analysis per filter scope) |
+| `analysis/deep/`, `deep_report.py`, `web/deep_template.html`, `web/deep.js` | Deep tests page (see below); rebuilt by the daily job whenever there are new draws |
 | `report_pages.py`, `web/nav.html`, `web/nav.js`, `web/base.css` | Shared page shell: page list, top bar, left rail, styles |
 | `rl/`, `train_rl.py` | Deep RL agent: draw-by-draw environment with real payouts, PPO policy network, Population Based Training; `rl/infer.py` runs it with numpy for the daily picks |
 | `rl_report.py`, `web/rl_template.html`, `web/rl.js` | Builds `rl-results.html` and `rl-model.html` from `data/rl/*.json` |
 | `.github/workflows/daily.yml` | GitHub Actions schedule, manual run modes, GitHub Pages deploy |
+
+## Deep tests
+
+`python deep_report.py` builds `reports/deep.html` from six modules in `analysis/deep/`. The bit tests, the distinguisher, the betting
+agents and the forensics also run on a deliberately flawed history (a positive control), so a clean result means the test
+could have caught a flaw and did not.
+
+| Module | Question | Method |
+|---|---|---|
+| `bits.py` | Do the results pass the standard battery for random number generators? | Draws become exactly-uniform bits (TOTO: rank of the set among C(49,6), keep ranks below 2^23; 4D: top-3 prizes below 8192), then NIST SP 800-22 tests: monobit, block frequency, runs, longest run, spectral, serial, approximate entropy, cumulative sums, linear complexity, plus compression |
+| `exact.py` | Do combinations and carry-over match the exact model? | Chi-square over all 1,176 pairs and 18,424 triples, order-statistic means and covariances, numbers repeated from the previous draw, consecutive numbers; 4D: independence between digit positions, all 10,000 numbers, repeats within and between draws. Nulls from the hypergeometric model or simulated fair histories |
+| `distinguisher.py` | Can a neural network tell real draws from fair ones? | Classifier two-sample test: train a small numpy MLP on the first 70% of the real history vs simulations, score AUC on the last 30%, compare with the same procedure on fair histories |
+| `betting.py` | Can a learning agent grow money at fair odds? | Six online agents (hot, cold, recent, repeat, avoid, policy-gradient learner) bet before every draw with no house cut. Wealth is a test martingale: reaching $20 rejects fairness at 5%, valid at any stopping time |
+| `prng.py` | Do the results look like software? | Ljung-Box autocorrelation, Fisher's g for a hidden period, linear-congruential fit, same-value-same-successor, replaying Python/numpy generators from date, draw-number and draw-time seeds |
+| `calendar_cn.py` | Do the numbers depend on the Chinese calendar or the stars? | 11 features per draw date from `lunar_python`, group x number chi-square with a permutation null, and an out-of-sample test of each group's "lucky numbers" |
+
+The page applies one Benjamini-Hochberg correction across all of its tests. `--quick` cuts the simulation counts for a preview.
 
 ## Deep RL agent
 
