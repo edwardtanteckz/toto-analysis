@@ -1,0 +1,566 @@
+{
+ "code_hash": "3daf3752c3a362cb",
+ "measured_at": "2026-12-31T10:33:35",
+ "settings": {
+  "null": 2000,
+  "fair": 1000,
+  "flawed": 200
+ },
+ "games": {
+  "toto": {
+   "n_draws": 1253,
+   "fair_histories": 1000,
+   "null_histories": 2000,
+   "false_alarm": [
+    {
+     "id": "chi2",
+     "raw": 0.064,
+     "adj": 0.003,
+     "ok": true
+    },
+    {
+     "id": "max_count",
+     "raw": 0.046,
+     "adj": 0.001,
+     "ok": true
+    },
+    {
+     "id": "min_count",
+     "raw": 0.048,
+     "adj": 0.002,
+     "ok": true
+    },
+    {
+     "id": "lag1",
+     "raw": 0.063,
+     "adj": 0.003,
+     "ok": true
+    },
+    {
+     "id": "gap_chi2",
+     "raw": 0.05,
+     "adj": 0.003,
+     "ok": true
+    },
+    {
+     "id": "ks_sum",
+     "raw": 0.052,
+     "adj": 0.006,
+     "ok": true
+    }
+   ],
+   "family_false_alarm": 0.018,
+   "family_ok": true,
+   "tolerance": [
+    0.02732523980281159,
+    0.07267476019718841
+   ],
+   "family_limit": 0.025,
+   "family_tolerance": 0.04124307352381316,
+   "ok": true,
+   "flaws": {
+    "heavy": {
+     "what": "one number (1+b)\u00d7 as likely as each other number",
+     "curve": [
+      {
+       "level": 0.05,
+       "adj": [
+        0.0,
+        0.0,
+        0.0,
+        0.005,
+        0.0,
+        0.0
+       ],
+       "family": 0.005
+      },
+      {
+       "level": 0.1,
+       "adj": [
+        0.0,
+        0.005,
+        0.005,
+        0.005,
+        0.015,
+        0.005
+       ],
+       "family": 0.03
+      },
+      {
+       "level": 0.2,
+       "adj": [
+        0.02,
+        0.09,
+        0.005,
+        0.005,
+        0.0,
+        0.0
+       ],
+       "family": 0.1
+      },
+      {
+       "level": 0.3,
+       "adj": [
+        0.09,
+        0.35,
+        0.005,
+        0.0,
+        0.0,
+        0.005
+       ],
+       "family": 0.38
+      },
+      {
+       "level": 0.45,
+       "adj": [
+        0.445,
+        0.865,
+        0.005,
+        0.0,
+        0.01,
+        0.015
+       ],
+       "family": 0.865
+      },
+      {
+       "level": 0.7,
+       "adj": [
+        0.98,
+        1.0,
+        0.015,
+        0.02,
+        0.015,
+        0.12
+       ],
+       "family": 1.0
+      },
+      {
+       "level": 1.0,
+       "adj": [
+        1.0,
+        1.0,
+        0.025,
+        0.005,
+        0.005,
+        0.265
+       ],
+       "family": 1.0
+      }
+     ],
+     "detectable": {
+      "chi2": 0.7,
+      "max_count": 0.45,
+      "min_count": null,
+      "lag1": null,
+      "gap_chi2": null,
+      "ks_sum": null
+     },
+     "detectable_family": 0.45
+    },
+    "carry": {
+     "what": "with probability c a draw repeats one extra number from the previous draw",
+     "curve": [
+      {
+       "level": 0.02,
+       "adj": [
+        0.0,
+        0.0,
+        0.005,
+        0.025,
+        0.005,
+        0.0
+       ],
+       "family": 0.035
+      },
+      {
+       "level": 0.05,
+       "adj": [
+        0.02,
+        0.015,
+        0.02,
+        0.305,
+        0.07,
+        0.0
+       ],
+       "family": 0.35
+      },
+      {
+       "level": 0.1,
+       "adj": [
+        0.005,
+        0.0,
+        0.0,
+        0.945,
+        0.55,
+        0.005
+       ],
+       "family": 0.945
+      },
+      {
+       "level": 0.2,
+       "adj": [
+        0.03,
+        0.015,
+        0.005,
+        1.0,
+        1.0,
+        0.0
+       ],
+       "family": 1.0
+      },
+      {
+       "level": 0.35,
+       "adj": [
+        0.05,
+        0.01,
+        0.02,
+        1.0,
+        1.0,
+        0.0
+       ],
+       "family": 1.0
+      },
+      {
+       "level": 0.5,
+       "adj": [
+        0.1,
+        0.02,
+        0.02,
+        1.0,
+        1.0,
+        0.01
+       ],
+       "family": 1.0
+      }
+     ],
+     "detectable": {
+      "chi2": null,
+      "max_count": null,
+      "min_count": null,
+      "lag1": 0.1,
+      "gap_chi2": 0.2,
+      "ks_sum": null
+     },
+     "detectable_family": 0.1
+    }
+   }
+  },
+  "fourd": {
+   "n_draws": 4163,
+   "fair_histories": 1000,
+   "null_histories": 2000,
+   "false_alarm": [
+    {
+     "id": "pos_chi2",
+     "raw": 0.072,
+     "adj": 0.006,
+     "ok": true
+    },
+    {
+     "id": "max_dev",
+     "raw": 0.054,
+     "adj": 0.011,
+     "ok": true
+    },
+    {
+     "id": "pattern",
+     "raw": 0.058,
+     "adj": 0.002,
+     "ok": true
+    },
+    {
+     "id": "repeats",
+     "raw": 0.033,
+     "adj": 0.0,
+     "ok": true
+    },
+    {
+     "id": "runs_first",
+     "raw": 0.052,
+     "adj": 0.004,
+     "ok": true
+    }
+   ],
+   "family_false_alarm": 0.023,
+   "family_ok": true,
+   "tolerance": [
+    0.02732523980281159,
+    0.07267476019718841
+   ],
+   "family_limit": 0.025,
+   "family_tolerance": 0.04124307352381316,
+   "ok": true,
+   "flaws": {
+    "digit": {
+     "what": "one first-position digit (1+b)\u00d7 as likely as each other digit",
+     "curve": [
+      {
+       "level": 0.01,
+       "adj": [
+        0.005,
+        0.015,
+        0.005,
+        0.0,
+        0.005
+       ],
+       "family": 0.03
+      },
+      {
+       "level": 0.02,
+       "adj": [
+        0.01,
+        0.02,
+        0.015,
+        0.0,
+        0.01
+       ],
+       "family": 0.05
+      },
+      {
+       "level": 0.04,
+       "adj": [
+        0.18,
+        0.53,
+        0.0,
+        0.005,
+        0.005
+       ],
+       "family": 0.54
+      },
+      {
+       "level": 0.06,
+       "adj": [
+        0.595,
+        0.945,
+        0.015,
+        0.0,
+        0.01
+       ],
+       "family": 0.95
+      },
+      {
+       "level": 0.1,
+       "adj": [
+        1.0,
+        1.0,
+        0.015,
+        0.005,
+        0.01
+       ],
+       "family": 1.0
+      },
+      {
+       "level": 0.15,
+       "adj": [
+        1.0,
+        1.0,
+        0.01,
+        0.01,
+        0.015
+       ],
+       "family": 1.0
+      }
+     ],
+     "detectable": {
+      "pos_chi2": 0.1,
+      "max_dev": 0.06,
+      "pattern": null,
+      "repeats": null,
+      "runs_first": null
+     },
+     "detectable_family": 0.06
+    },
+    "repeat": {
+     "what": "with probability c one winning number repeats one from the previous draw",
+     "curve": [
+      {
+       "level": 0.05,
+       "adj": [
+        0.005,
+        0.0,
+        0.01,
+        0.005,
+        0.0
+       ],
+       "family": 0.02
+      },
+      {
+       "level": 0.1,
+       "adj": [
+        0.0,
+        0.005,
+        0.0,
+        0.0,
+        0.015
+       ],
+       "family": 0.02
+      },
+      {
+       "level": 0.2,
+       "adj": [
+        0.005,
+        0.005,
+        0.005,
+        0.0,
+        0.005
+       ],
+       "family": 0.015
+      },
+      {
+       "level": 0.35,
+       "adj": [
+        0.015,
+        0.01,
+        0.01,
+        0.0,
+        0.005
+       ],
+       "family": 0.04
+      },
+      {
+       "level": 0.5,
+       "adj": [
+        0.01,
+        0.015,
+        0.0,
+        0.005,
+        0.01
+       ],
+       "family": 0.035
+      },
+      {
+       "level": 0.75,
+       "adj": [
+        0.005,
+        0.01,
+        0.005,
+        0.0,
+        0.01
+       ],
+       "family": 0.03
+      },
+      {
+       "level": 1.0,
+       "adj": [
+        0.005,
+        0.01,
+        0.01,
+        0.01,
+        0.0
+       ],
+       "family": 0.035
+      }
+     ],
+     "detectable": {
+      "pos_chi2": null,
+      "max_dev": null,
+      "pattern": null,
+      "repeats": null,
+      "runs_first": null
+     },
+     "detectable_family": null
+    }
+   }
+  }
+ },
+ "power": 0.8,
+ "latest": {
+  "at": "2026-12-31T10:33:35",
+  "full": true,
+  "ok": true,
+  "games": {
+   "toto": {
+    "n_draws": 1253,
+    "fair_histories": 1000,
+    "false_alarm": [
+     {
+      "id": "chi2",
+      "raw": 0.064,
+      "adj": 0.003,
+      "ok": true
+     },
+     {
+      "id": "max_count",
+      "raw": 0.046,
+      "adj": 0.001,
+      "ok": true
+     },
+     {
+      "id": "min_count",
+      "raw": 0.048,
+      "adj": 0.002,
+      "ok": true
+     },
+     {
+      "id": "lag1",
+      "raw": 0.063,
+      "adj": 0.003,
+      "ok": true
+     },
+     {
+      "id": "gap_chi2",
+      "raw": 0.05,
+      "adj": 0.003,
+      "ok": true
+     },
+     {
+      "id": "ks_sum",
+      "raw": 0.052,
+      "adj": 0.006,
+      "ok": true
+     }
+    ],
+    "family_false_alarm": 0.018,
+    "family_ok": true,
+    "ok": true,
+    "tolerance": [
+     0.02732523980281159,
+     0.07267476019718841
+    ]
+   },
+   "fourd": {
+    "n_draws": 4163,
+    "fair_histories": 1000,
+    "false_alarm": [
+     {
+      "id": "pos_chi2",
+      "raw": 0.072,
+      "adj": 0.006,
+      "ok": true
+     },
+     {
+      "id": "max_dev",
+      "raw": 0.054,
+      "adj": 0.011,
+      "ok": true
+     },
+     {
+      "id": "pattern",
+      "raw": 0.058,
+      "adj": 0.002,
+      "ok": true
+     },
+     {
+      "id": "repeats",
+      "raw": 0.033,
+      "adj": 0.0,
+      "ok": true
+     },
+     {
+      "id": "runs_first",
+      "raw": 0.052,
+      "adj": 0.004,
+      "ok": true
+     }
+    ],
+    "family_false_alarm": 0.023,
+    "family_ok": true,
+    "ok": true,
+    "tolerance": [
+     0.02732523980281159,
+     0.07267476019718841
+    ]
+   }
+  }
+ }
+}
