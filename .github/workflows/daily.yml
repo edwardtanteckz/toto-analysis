@@ -39,6 +39,7 @@ jobs:
     outputs:
       publish: ${{ steps.site.outcome == 'success' }}
     env:
+      PYTHONPATH: services/core:services/web
       TZ: Asia/Singapore          # date logic (draw nights, next 4D draw) uses Singapore time
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -72,23 +73,23 @@ jobs:
 
       - name: Send the latest results alert now (test)
         if: inputs.mode == 'test-results-alert'
-        run: python results_alert.py --latest --force
+        run: python -m jobs.results_alert --latest --force
 
       - name: Update DB and show results alert (no send)
         if: inputs.mode == 'dry-run-results-alert'
         run: |
-          python update_db.py
-          python results_alert.py --latest --dry-run
+          python -m jobs.update_db
+          python -m jobs.results_alert --latest --dry-run
 
       - name: Daily job
         if: github.event_name == 'schedule' || inputs.mode == 'daily'
-        run: python run_daily.py
+        run: ./run_daily.sh
 
       # The standalone checker anyone can run. If a sealed pick was altered, nothing is saved or published.
       - name: Check the pick seals
         id: seals
         if: always() && steps.tests.outcome == 'success'
-        run: python verify_picks.py
+        run: python scripts/verify_picks.py
 
       - name: Report a broken seal
         if: failure() && steps.seals.outcome == 'failure'

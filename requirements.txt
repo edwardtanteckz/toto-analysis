@@ -1,6 +1,2 @@
-requests>=2.31
-beautifulsoup4>=4.12
-numpy>=1.26
-scipy>=1.11
-lunar_python>=1.3   # Chinese calendar features for the deep tests page (pure Python)
-opentimestamps>=0.4.5   # outside timestamps for the pick seals (free public servers, no account)
+# Everything the daily job and the site need. The page builder (services/web) has no packages of its own.
+-r services/core/requirements.txt

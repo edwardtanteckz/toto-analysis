@@ -330,7 +330,7 @@ a.jump { color: inherit; }
 </style>
 </head>
 <body>
-<!-- Shared header for every page (filled in by report_pages.py). -->
+<!-- Shared header for every page (filled in by website/shell.py). -->
 <header class="site-head">
   <div class="site-head-in">
     <a class="brand" href="index.html" data-href="index.html">
@@ -499,10 +499,10 @@ a.jump { color: inherit; }
     </div>
   </section>
 
-  <p class="muted" style="margin-top:24px">Generated 31 Dec 2026 14:26 by <code>python deep_report.py</code>. Methods: <code>analysis/deep/</code>.
+  <p class="muted" style="margin-top:24px">Generated 31 Dec 2026 14:39 by <code>python -m website.build --deep</code>. Methods: <code>services/core/analysis/deep/</code>.
     Lottery draws are independent and designed to be uniform; this page measures how consistent the history is with that. It does not predict numbers.</p>
 </main>
-<footer class="site-foot"><div class="site-foot-in"><span>Results from Singapore Pools, checked daily. Page built 31 Dec 2026 14:26.</span><span class="foot-links"><a href="methods.html#data-files">Data files</a><a href="https://github.com/edwardtanteckz/toto-analysis/issues">Report an error</a></span></div></footer>
+<footer class="site-foot"><div class="site-foot-in"><span>Results from Singapore Pools, checked daily. Page built 31 Dec 2026 14:39.</span><span class="foot-links"><a href="methods.html#data-files">Data files</a><a href="https://github.com/edwardtanteckz/toto-analysis/issues">Report an error</a></span></div></footer>
 
 <script>/* Minimal WebGL chart renderer (no dependencies).
  *
@@ -921,7 +921,7 @@ const DEEP = {"toto":{"n_draws":1253,"first_date":"2014-10-09","last_date":"2026
 })();
 </script>
 <script>/* Deep tests page: bit tests, lottery-exact tests, ML distinguisher, betting agents, generator forensics,
- * Chinese calendar. Data: DEEP[game] from deep_report.py. */
+ * Chinese calendar. Data: DEEP[game] from website/deep.py. */
 (function () {
   "use strict";
   const W = window.WGLCharts;

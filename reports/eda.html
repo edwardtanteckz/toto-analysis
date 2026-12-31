@@ -316,7 +316,7 @@ details > summary { display: inline-flex; align-items: center; min-height: 44px;
 </style>
 </head>
 <body>
-<!-- Shared header for every page (filled in by report_pages.py). -->
+<!-- Shared header for every page (filled in by website/shell.py). -->
 <header class="site-head">
   <div class="site-head-in">
     <a class="brand" href="index.html" data-href="index.html">
@@ -482,7 +482,7 @@ details > summary { display: inline-flex; align-items: center; min-height: 44px;
   </section>
 
 </main>
-<footer class="site-foot"><div class="site-foot-in"><span>Results from Singapore Pools, checked daily. Page built 31 Dec 2026 14:25.</span><span class="foot-links"><a href="methods.html#data-files">Data files</a><a href="https://github.com/edwardtanteckz/toto-analysis/issues">Report an error</a></span></div></footer>
+<footer class="site-foot"><div class="site-foot-in"><span>Results from Singapore Pools, checked daily. Page built 31 Dec 2026 14:39.</span><span class="foot-links"><a href="methods.html#data-files">Data files</a><a href="https://github.com/edwardtanteckz/toto-analysis/issues">Report an error</a></span></div></footer>
 
 <script>/* Minimal WebGL chart renderer (no dependencies).
  *
@@ -900,7 +900,7 @@ const DATA = {"scope":{"year":2026,"month":12,"min_draws":12},"toto":{"draws":[{
   window.NAV = NAV;
 })();
 </script>
-<script>/* Recomputes the pick seals in the reader's browser: the same checks as verify_picks.py, on the text built into the page.
+<script>/* Recomputes the pick seals in the reader's browser: the same checks as scripts/verify_picks.py, on the text built into the page.
  * SHA-256 is written out here because the browser's own version is missing on pages opened from a file in some browsers. */
 const SEALS = (() => {
   "use strict";
@@ -1026,8 +1026,7 @@ if (typeof module !== "undefined") module.exports = SEALS;
 
   function show() {
     panels.forEach((p) => { p.hidden = p.dataset.panel !== `${view.game}/${view.sec}`; });
-    syncFilter();
-    if (view.sec === "eda") { explorerHead(); showPicked($("xp-" + view.game)); }
+    if (view.sec === "eda") { syncFilter(); explorerHead(); showPicked($("xp-" + view.game)); }
     NAV.set(view.game, view.sec === "eda" && view.scope !== "all" ? view.scope : "");
     W.renderAll();  // charts in hidden panels skip rendering, so draw the newly visible ones
   }
@@ -1565,7 +1564,7 @@ if (typeof module !== "undefined") module.exports = SEALS;
   function renderPicks(game, P, prefix) {
     const isToto = game === "toto";
     if (!P.next) {
-      $(prefix + "p-sets").innerHTML = `<p class="muted">No picks yet. Run <code>python make_picks.py --show</code>.</p>`;
+      $(prefix + "p-sets").innerHTML = `<p class="muted">No picks yet. Run <code>python -m jobs.make_picks --show</code>.</p>`;
     } else {
       $(prefix + "p-title").textContent = `Picks for next draw · ${longDate(P.next.date)}`;
       $(prefix + "p-sets").innerHTML = P.next.sets.map((s) => `<div class="pick"><span class="lens">${s.lens}</span>` +
@@ -1835,7 +1834,7 @@ if (typeof module !== "undefined") module.exports = SEALS;
   view.game = NAV.game || upcoming;
   view.scope = SCOPE_IDS.includes(NAV.hashExtra[0]) ? NAV.hashExtra[0] : "all";
   NAV.onChange((g) => { view.game = g; show(); });
-  refreshEda();
+  if (PAGE === "eda") refreshEda();   // the other pages do not carry the full history
   show();
 })();
 </script>
