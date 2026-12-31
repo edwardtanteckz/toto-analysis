@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Scheduled job (GitHub Actions), mornings and 10pm SGT: update DB, score/generate picks, rebuild the
-EDA report and the deep tests page, and send the post-draw results alert after every TOTO/4D draw (a missed 10pm alert goes out next morning)."""
+EDA report, the fairness verdict pages and the deep tests page, and send the post-draw results alert after every TOTO/4D draw (a missed 10pm alert goes out next morning)."""
 from __future__ import annotations
 
 import logging
@@ -11,7 +11,7 @@ import eda_report
 import report_pages
 import results_alert
 import update_db
-from analysis import picks
+from analysis import datacheck, picks
 from sgpools import db, notify
 
 log = logging.getLogger("run_daily")
@@ -41,8 +41,18 @@ def main() -> None:
         errors.append("Picks failed:\n" + traceback.format_exc(limit=2))
 
     try:
-        if any(added.values()) or new_picks or not all((report_pages.REPORTS / report_pages.FILE[pg]).exists() for pg in eda_report.ANALYZER_PAGES):
+        pages = eda_report.ANALYZER_PAGES + eda_report.TRUST_PAGES
+        if any(added.values()) or new_picks or not all((report_pages.REPORTS / report_pages.FILE[pg]).exists() for pg in pages):
             eda_report.build()
+            # The verdict says "Not updated" for a game whose data fails a check; say which rule and draw here too.
+            for game, fails in eda_report.LAST.get("checks", {}).items():
+                if fails:
+                    errors.append(f"Data check failed, {game} verdict not updated: {datacheck.summary(fails)}")
+            cal = eda_report.LAST.get("calibration", {}).get("latest", {})
+            if cal and not cal.get("ok"):
+                bad = [f"{g}: {t['id']} {t['raw']:.1%}" for g, r in cal["games"].items()
+                       for t in r["false_alarm"] if not t["ok"]]
+                errors.append("False-alarm check failed (rate outside its tolerance on fair data): " + ", ".join(bad or ["whole verdict"]))
     except Exception:
         log.exception("report build failed")
         errors.append("Report build failed:\n" + traceback.format_exc(limit=2))

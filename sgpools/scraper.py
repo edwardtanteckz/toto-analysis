@@ -71,8 +71,9 @@ class DrawRef:
     cancelled: bool = False
 
 
-def _draw_list(url: str) -> list[DrawRef]:
-    soup = BeautifulSoup(_get(url), "html.parser")
+def parse_draw_list(html: str) -> list[DrawRef]:
+    """Draw references from a draw-list page (one <option> per draw)."""
+    soup = BeautifulSoup(html, "html.parser")
     refs = []
     for opt in soup.find_all("option"):
         # BeautifulSoup lower-cases attribute names.
@@ -88,6 +89,10 @@ def _draw_list(url: str) -> list[DrawRef]:
             )
         )
     return refs
+
+
+def _draw_list(url: str) -> list[DrawRef]:
+    return parse_draw_list(_get(url))
 
 
 def toto_draw_list() -> list[DrawRef]:
@@ -116,12 +121,20 @@ def _text(soup, cls) -> str:
 
 
 def fetch_toto(ref: DrawRef) -> TotoResult:
-    soup = BeautifulSoup(_get(TOTO_RESULT_URL.format(qs=ref.querystring)), "html.parser")
+    return parse_toto(_get(TOTO_RESULT_URL.format(qs=ref.querystring)), ref.draw_no)
+
+
+def parse_toto(html: str, expected_draw_no: int | None = None) -> TotoResult:
+    """Parse a TOTO result page. Raises ValueError on a page that is not a complete result."""
+    soup = BeautifulSoup(html, "html.parser")
     block = soup.find(class_="divSingleDraw") or soup
-    draw_no = int(re.sub(r"\D", "", _text(block, "drawNumber")))
-    if draw_no != ref.draw_no:
-        raise ValueError(f"TOTO page returned draw {draw_no}, expected {ref.draw_no}")
+    draw_no = int(re.sub(r"\D", "", _text(block, "drawNumber")) or 0)
+    if expected_draw_no is not None and draw_no != expected_draw_no:
+        raise ValueError(f"TOTO page returned draw {draw_no}, expected {expected_draw_no}")
     numbers = sorted(int(_text(block, f"win{i}")) for i in range(1, 7))
+    additional = int(_text(block, "additional"))
+    if len(set(numbers + [additional])) != 7 or not all(1 <= n <= 49 for n in numbers + [additional]):
+        raise ValueError(f"TOTO draw {draw_no}: bad numbers {numbers} + {additional}")
     prizes = []
     table = block.find(class_="tableWinningShares")
     if table is not None:
@@ -135,7 +148,7 @@ def fetch_toto(ref: DrawRef) -> TotoResult:
         draw_no=draw_no,
         draw_date=_parse_date(_text(block, "drawDate")),
         numbers=numbers,
-        additional=int(_text(block, "additional")),
+        additional=additional,
         group1_prize=_money(jp.get_text()) if jp else None,
         prizes=prizes,
     )
@@ -166,10 +179,15 @@ def draw_ref(draw_no: int) -> DrawRef:
 
 
 def fetch_fourd(ref: DrawRef) -> FourDResult:
-    soup = BeautifulSoup(_get(FOURD_RESULT_URL.format(qs=ref.querystring)), "html.parser")
-    draw_no = int(re.sub(r"\D", "", _text(soup, "drawNumber")))
-    if draw_no != ref.draw_no:
-        raise ValueError(f"4D page returned draw {draw_no}, expected {ref.draw_no}")
+    return parse_fourd(_get(FOURD_RESULT_URL.format(qs=ref.querystring)), ref.draw_no)
+
+
+def parse_fourd(html: str, expected_draw_no: int | None = None) -> FourDResult:
+    """Parse a 4D result page. Raises ValueError on a page that is not a complete result."""
+    soup = BeautifulSoup(html, "html.parser")
+    draw_no = int(re.sub(r"\D", "", _text(soup, "drawNumber")) or 0)
+    if expected_draw_no is not None and draw_no != expected_draw_no:
+        raise ValueError(f"4D page returned draw {draw_no}, expected {expected_draw_no}")
 
     def nums(cls):
         body = soup.find(class_=cls)

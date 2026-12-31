@@ -11,7 +11,7 @@ __BASE_CSS__</style>
 __NAV__
 <main class="wrap">
   <div id="nogl" class="nogl" hidden>WebGL is unavailable in this browser, so the charts can't render. Tables are still shown.</div>
-
+__VERDICT__
   <div class="filter-bar" id="eda-filter" hidden>
     <span class="filter-label" id="filter-label">Filter</span>
     <div class="filter" role="radiogroup" aria-labelledby="filter-label">
@@ -49,7 +49,8 @@ __NAV__
       <div class="table-scroll"><table class="history" id="tk-lens"></table></div>
       <div class="luck-grid">
         <div><h3 id="tk-dist-title"></h3><div class="chart" id="c-tk-dist"></div></div>
-        <div><h3>Running profit/loss by lens if you'd bought each set for $1</h3><div class="chart" id="c-tk-pnl"></div></div>
+        <div><h3>Running profit/loss by lens if you'd bought each set for $1</h3><div class="chart" id="c-tk-pnl"></div>
+          <p class="muted">Every set is expected to lose about half of each $1: see <a href="odds.html#toto">odds and return</a>.</p></div>
       </div>
       <h3 style="margin-top:14px">Picks vs actual draw</h3>
       <div class="table-scroll"><table class="history" id="tk-table"></table></div>
@@ -92,7 +93,7 @@ __NAV__
 
     <div class="card c8">
       <h2>Randomness tests</h2>
-      <p class="sub">p = Monte Carlo p-value where available (else classical). q = Benjamini–Hochberg adjusted across all tests. Click a row to see its null distribution.</p>
+      <p class="sub">p = Monte Carlo p-value where available (else classical). q = Benjamini–Hochberg adjusted across all tests. Click a row to see its null distribution. Tests marked <span class="verdict-tag">verdict</span> are the fixed set behind the <a href="verdict.html">verdict</a> (all data only, with their own adjustment); the rest are exploratory.</p>
       <div class="table-scroll"><table id="t-tests"></table></div>
     </div>
     <div class="card c4">
@@ -162,7 +163,8 @@ __NAV__
       <div class="table-scroll"><table class="history" id="fk-lens"></table></div>
       <div class="luck-grid">
         <div><h3 id="fk-dist-title"></h3><div class="chart" id="c-fk-dist"></div></div>
-        <div><h3>Running profit/loss by lens if you'd bought each number for $1</h3><div class="chart" id="c-fk-pnl"></div></div>
+        <div><h3>Running profit/loss by lens if you'd bought each number for $1</h3><div class="chart" id="c-fk-pnl"></div>
+          <p class="muted">Every Big bet is expected to lose about 34¢ of each $1: see <a href="odds.html#4d">odds and return</a>.</p></div>
       </div>
       <h3 style="margin-top:14px">Picks vs actual draw</h3>
       <div class="table-scroll"><table class="history" id="fk-table"></table></div>
@@ -195,7 +197,7 @@ __NAV__
 
     <div class="card c8">
       <h2>Randomness tests</h2>
-      <p class="sub">Click a row to see its null distribution, where one was simulated.</p>
+      <p class="sub">Click a row to see its null distribution, where one was simulated. Tests marked <span class="verdict-tag">verdict</span> are the fixed set behind the <a href="verdict.html">verdict</a> (all data only, with their own adjustment); the rest are exploratory.</p>
       <div class="table-scroll"><table id="f-tests"></table></div>
     </div>
     <div class="card c4">

@@ -109,13 +109,13 @@
     const rows = S.tests.map((t) => {
       const ok = t.q_bh >= 0.05;
       return `<tr data-id="${t.id}" class="${S.null[t.id] ? "clickable" : ""}" title="${t.question}">
-        <td>${t.name}<div class="muted">${t.question}</div></td>
+        <td>${t.name}${t.verdict_test ? ' <span class="verdict-tag" title="Counts toward the fairness verdict">verdict</span>' : ""}<div class="muted">${t.question}</div></td>
         <td class="num">${t.stat == null ? "–" : fmt(t.stat, Math.abs(t.stat) < 10 ? 3 : 1)}</td>
         <td class="num">${fmtP(t.p)}${t.p_mc != null ? "" : "<span class='muted'>*</span>"}</td>
         <td class="num">${fmtP(t.q_bh)}</td>
         <td><span class="verdict ${ok ? "ok" : "flag"}">${ok ? "✓ Fair" : "⚠ Unusual"}</span></td></tr>`;
     }).join("");
-    el.innerHTML = `<thead><tr><th>Test</th><th class="num">Statistic</th><th class="num">p</th><th class="num">q (BH)</th><th>Verdict</th></tr></thead><tbody>${rows}</tbody>
+    el.innerHTML = `<thead><tr><th>Test</th><th class="num">Statistic</th><th class="num">p</th><th class="num">q (BH)</th><th>Result</th></tr></thead><tbody>${rows}</tbody>
       <tfoot><tr><td colspan="5" class="muted">* classical (analytic) p-value; others are empirical from ${fmt(DATA.mc_sims)} simulations.</td></tr></tfoot>`;
     el.querySelectorAll("tr.clickable").forEach((tr) => tr.addEventListener("click", () => {
       el.querySelectorAll("tr").forEach((x) => x.classList.toggle("sel", x === tr));

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Build the analyzer pages: reports/index.html (Picks & Results), luck.html (Pick analysis), eda.html (EDA).
+"""Build the analyzer pages: reports/index.html (Picks & Results), luck.html (Pick analysis), eda.html (EDA),
+and the fairness pages (verdict.html, methods.html, odds.html; see trust_pages.py). Each build also records the
+verdict in data/verdicts.jsonl when it changed, and checks the verdict tests' false-alarm rate (analysis/calibration.py).
 
 All three share web/template.html; each page keeps only its own sections (see report_pages.py for the shared
 navbar and rail). The EDA page has a filter (all data / current year / current month across all years), so every
@@ -16,12 +18,15 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import report_pages
-from analysis import picks, stats
+import trust_pages
+from analysis import calibration, datacheck, picks, stats, verdict
 from sgpools import db
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 ANALYZER_PAGES = ("picks", "luck", "eda")
+TRUST_PAGES = ("verdict", "methods", "odds")
+LAST: dict = {}  # the latest build's data checks, verdict and calibration (read by run_daily)
 MIN_SCOPE_DRAWS = 12  # below this a scope's tests are meaningless (e.g. early January); the filter disables it
 log = logging.getLogger("eda_report")
 
@@ -59,22 +64,38 @@ def scoped(game: str, draws: list[dict], analyse, sims: int, today: date) -> dic
     return out
 
 
-def build(sims: int = stats.MC_SIMS, out_dir: Path = report_pages.REPORTS) -> list[Path]:
+def build(sims: int = stats.MC_SIMS, out_dir: Path = report_pages.REPORTS, record: bool = True) -> list[Path]:
+    """Build the analyzer and fairness pages. record=False (previews, tests) leaves data/verdicts.jsonl
+    and data/calibration.json untouched."""
     conn = db.connect()
     try:
         toto, fourd = stats.load_toto(conn), stats.load_fourd(conn)
         picks_data = picks.report_data(conn)
+        odds = trust_pages.odds_data(conn)
     finally:
         conn.close()
     if not toto or not fourd:
         raise SystemExit("DB is empty - run `python update_db.py --backfill-years 2` first.")
     today = sg_today()
+    checks = {"toto": datacheck.check_toto(toto, today), "fourd": datacheck.check_fourd(fourd, today)}
+    for g, fails in checks.items():
+        if fails:
+            log.error("%s data check failed: %s", g, datacheck.summary(fails))
     log.info("analysing %d TOTO and %d 4D draws (%d simulations per scope)", len(toto), len(fourd), sims)
+    scopes = {"toto": scoped("toto", toto, stats.analyse_toto, sims, today),
+              "fourd": scoped("4d", fourd, stats.analyse_fourd, sims, today)}
+    for g, sc in scopes.items():  # mark the tests that count toward the verdict (all-data scope only)
+        for t in sc["all"].get("tests", []):
+            t["verdict_test"] = t["id"] in verdict.VERDICT_TESTS[g]
+    vres = verdict.update({g: {"draws": d, "tests": scopes[g]["all"].get("tests"), "check": checks[g]}
+                           for g, d in (("toto", toto), ("fourd", fourd))}, write=record)
+    cal = calibration.run({"toto": len(toto), "fourd": len(fourd)}, write=record)
+    LAST.clear()
+    LAST.update(checks=checks, verdict=vres, calibration=cal)
     data = _clean({
         "scope": {"year": today.year, "month": today.month, "min_draws": MIN_SCOPE_DRAWS},
-        "toto": {"draws": stats.toto_rows(toto), "scopes": scoped("toto", toto, stats.analyse_toto, sims, today)},
-        "fourd": {"draws": stats.fourd_rows(fourd), **stats.fourd_by_time(fourd),
-                  "scopes": scoped("4d", fourd, stats.analyse_fourd, sims, today)},
+        "toto": {"draws": stats.toto_rows(toto), "scopes": scopes["toto"]},
+        "fourd": {"draws": stats.fourd_rows(fourd), **stats.fourd_by_time(fourd), "scopes": scopes["fourd"]},
         "mc_sims": sims, "picks": picks_data,
     })
 
@@ -83,21 +104,26 @@ def build(sims: int = stats.MC_SIMS, out_dir: Path = report_pages.REPORTS) -> li
     app_js = (WEB / "app.js").read_text(encoding="utf-8")
     outs = []
     for page in ANALYZER_PAGES:
-        html = report_pages.render(report_pages.only_page(template, page), page, payload, app_js)
+        banner = trust_pages.banner(vres) if page == "picks" else ""
+        html = report_pages.render(report_pages.only_page(template, page), page, payload, app_js,
+                                   extra={"__VERDICT__": banner})
         out = report_pages.write(page, html, out_dir)
         log.info("wrote %s (%.0f KB)", out, out.stat().st_size / 1024)
         outs.append(out)
+    names = {g: {t["id"]: t["name"] for t in scopes[g]["all"].get("tests", [])} for g in scopes}
+    outs += trust_pages.build(vres, cal, odds, names, picks_data, out_dir)
     return outs
-
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--sims", type=int, default=stats.MC_SIMS, help="Monte Carlo simulations per scope (default 10000)")
     p.add_argument("--open", action="store_true", help="open the report in the browser")
+    p.add_argument("--out", type=Path, default=report_pages.REPORTS, help="output folder (default reports/)")
+    p.add_argument("--no-record", action="store_true", help="preview: don't append to the verdict history or calibration file")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    paths = build(args.sims)
+    paths = build(args.sims, args.out, record=not args.no_record)
     if args.open:
         import webbrowser
         webbrowser.open(paths[0].as_uri())
