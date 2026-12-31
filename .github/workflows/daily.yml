@@ -13,7 +13,7 @@ on:
     # A report rebuilt and committed by hand is published straight away. The bot's own
     # data-update commits are marked [skip ci], so they don't trigger this.
     branches: [main]
-    paths: ["reports/*.html"]
+    paths: ["reports/*.html", "reports/api/*"]
   workflow_dispatch:
     inputs:
       mode:
@@ -39,6 +39,7 @@ jobs:
     outputs:
       publish: ${{ steps.site.outcome == 'success' }}
     env:
+      PYTHONPATH: services/core:services/web
       TZ: Asia/Singapore          # date logic (draw nights, next 4D draw) uses Singapore time
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -72,26 +73,38 @@ jobs:
 
       - name: Send the latest results alert now (test)
         if: inputs.mode == 'test-results-alert'
-        run: python results_alert.py --latest --force
+        run: python -m jobs.results_alert --latest --force
 
       - name: Update DB and show results alert (no send)
         if: inputs.mode == 'dry-run-results-alert'
         run: |
-          python update_db.py
-          python results_alert.py --latest --dry-run
+          python -m jobs.update_db
+          python -m jobs.results_alert --latest --dry-run
 
       - name: Daily job
         if: github.event_name == 'schedule' || inputs.mode == 'daily'
-        run: python run_daily.py
+        run: ./run_daily.sh
+
+      # The standalone checker anyone can run. If a sealed pick was altered, nothing is saved or published.
+      - name: Check the pick seals
+        id: seals
+        if: always() && steps.tests.outcome == 'success'
+        run: python scripts/verify_picks.py
+
+      - name: Report a broken seal
+        if: failure() && steps.seals.outcome == 'failure'
+        run: |
+          python -c "from sgpools import notify; notify.send_text('⚠️ A sealed TOTO/4D pick does not match its seal, so nothing was saved or published: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}')"
 
       - name: Save DB and report to the repo
-        if: always() && steps.tests.outcome == 'success' && (github.event_name == 'schedule' || inputs.mode == 'daily' || inputs.mode == 'dry-run-results-alert')
+        if: always() && steps.tests.outcome == 'success' && steps.seals.outcome == 'success' && (github.event_name == 'schedule' || inputs.mode == 'daily' || inputs.mode == 'dry-run-results-alert')
         run: |
           python -m analysis.verdict check-append-only   # past verdicts are never edited, only added to
+          python -m analysis.seals check-append-only     # nor are past pick seals
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/sgpools.db reports/*.html
-          for f in data/verdicts.jsonl data/calibration.json data/test_history.json; do if [ -f "$f" ]; then git add "$f"; fi; done
+          for f in data/verdicts.jsonl data/calibration.json data/test_history.json data/pick_seals.jsonl data/seals reports/api; do if [ -e "$f" ]; then git add "$f"; fi; done
           if git diff --cached --quiet; then echo "No data changes"; exit 0; fi
           git commit -m "Daily data update $(date +%F) [skip ci]"
           git pull --rebase --autostash
@@ -99,10 +112,11 @@ jobs:
 
       - name: Prepare Pages site
         id: site
-        if: always() && steps.tests.outcome == 'success' && hashFiles('reports/index.html') != '' && (github.event_name == 'schedule' || github.event_name == 'push' || inputs.mode == 'daily' || inputs.mode == 'dry-run-results-alert')
+        if: always() && steps.tests.outcome == 'success' && steps.seals.outcome == 'success' && hashFiles('reports/index.html') != '' && (github.event_name == 'schedule' || github.event_name == 'push' || inputs.mode == 'daily' || inputs.mode == 'dry-run-results-alert')
         run: |
           mkdir -p _site
           cp reports/*.html _site/   # index (Fairness), verdict, deep, eda, picks, luck, rl-results, rl-model, odds, methods
+          if [ -d reports/api ]; then cp -r reports/api _site/; fi   # the data files, at addresses that stay the same
           touch _site/.nojekyll
 
       - name: Upload Pages artifact

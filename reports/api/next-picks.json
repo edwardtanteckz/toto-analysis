@@ -1,0 +1,126 @@
+{
+ "format": 1,
+ "about": "The picks for the coming draws, each with its seal.",
+ "built_at": "2026-12-31T14:39:14+08:00",
+ "data_to": {
+  "toto": {
+   "draw_no": 4247,
+   "draw_date": "2026-12-28"
+  },
+  "fourd": {
+   "draw_no": 5581,
+   "draw_date": "2026-12-30"
+  }
+ },
+ "site": "https://edwardtanteckz.github.io/toto-analysis/",
+ "games": {
+  "toto": {
+   "draw_date": "2027-01-01",
+   "picks": [
+    {
+     "method": "Anti-popular",
+     "numbers": [
+      15,
+      33,
+      39,
+      41,
+      44,
+      46
+     ]
+    },
+    {
+     "method": "Typical profile",
+     "numbers": [
+      17,
+      19,
+      27,
+      31,
+      34,
+      44
+     ]
+    },
+    {
+     "method": "Bayesian posterior",
+     "numbers": [
+      5,
+      20,
+      33,
+      37,
+      41,
+      48
+     ]
+    },
+    {
+     "method": "Most common",
+     "numbers": [
+      8,
+      15,
+      22,
+      40,
+      46,
+      49
+     ]
+    },
+    {
+     "method": "RL agent",
+     "numbers": [
+      1,
+      4,
+      27,
+      35,
+      40,
+      44
+     ]
+    }
+   ],
+   "seal": {
+    "id": "toto-2027-01-01-1",
+    "sha256": "febd79edcb26ca98ec0194e5995ea212d1571cbca4160cbfb86763b0d84f3836",
+    "sealed_at": "2026-12-31T14:24:26+08:00",
+    "late": false,
+    "stamp": "pending",
+    "block": null,
+    "block_time": null
+   }
+  },
+  "fourd": {
+   "draw_date": "2027-01-02",
+   "picks": [
+    {
+     "method": "Most common pattern",
+     "numbers": "0462"
+    },
+    {
+     "method": "Bayesian digit posterior",
+     "numbers": "7425"
+    },
+    {
+     "method": "Pure random",
+     "numbers": "6406"
+    },
+    {
+     "method": "Most common",
+     "numbers": "9395"
+    },
+    {
+     "method": "Posterior mean",
+     "numbers": "0796"
+    },
+    {
+     "method": "RL agent",
+     "numbers": "2929"
+    }
+   ],
+   "seal": {
+    "id": "fourd-2027-01-02-1",
+    "sha256": "2d7b635390e8fb769764eb654490aa24d8243cb8583e85659c325cb5c08d09cb",
+    "sealed_at": "2026-12-31T14:24:26+08:00",
+    "late": false,
+    "stamp": "pending",
+    "block": null,
+    "block_time": null
+   }
+  }
+ },
+ "note": "Every pick has the same odds; none can raise the chance of winning."
+}

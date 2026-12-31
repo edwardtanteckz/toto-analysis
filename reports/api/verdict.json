@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "about": "The current verdict for each game: state, the sentence shown on the site, draws covered, flagged tests and when it was recorded.",
+ "built_at": "2026-12-31T14:39:14+08:00",
+ "data_to": {
+  "toto": {
+   "draw_no": 4247,
+   "draw_date": "2026-12-28"
+  },
+  "fourd": {
+   "draw_no": 5581,
+   "draw_date": "2026-12-30"
+  }
+ },
+ "site": "https://edwardtanteckz.github.io/toto-analysis/",
+ "games": {
+  "toto": {
+   "state": "no_evidence",
+   "label": "No evidence of bias",
+   "sentence": "TOTO: No evidence of bias in 1,253 draws up to 28 Dec 2026.",
+   "draws": {
+    "first_date": "2014-10-09",
+    "first_no": 2995,
+    "last_date": "2026-12-28",
+    "last_no": 4247,
+    "n": 1253
+   },
+   "flagged": [],
+   "recorded_at": "2026-12-31T10:33:14+08:00",
+   "method_version": 1,
+   "id": "toto-4247-m1-5d678802-no_evidence"
+  },
+  "fourd": {
+   "state": "no_evidence",
+   "label": "No evidence of bias",
+   "sentence": "4D: No evidence of bias in 4,163 draws up to 30 Dec 2026.",
+   "draws": {
+    "first_date": "2000-01-01",
+    "first_no": 1419,
+    "last_date": "2026-12-30",
+    "last_no": 5581,
+    "n": 4163
+   },
+   "flagged": [],
+   "recorded_at": "2026-12-31T10:33:14+08:00",
+   "method_version": 1,
+   "id": "fourd-5581-m1-fc74e996-no_evidence"
+  }
+ }
+}
