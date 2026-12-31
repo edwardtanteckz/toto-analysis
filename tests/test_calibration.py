@@ -51,3 +51,16 @@ def test_favoured_digit_caught():
 
 def test_pattern_probabilities_exact():
     assert calibration.PATTERN_P.tolist() == [0.504, 0.432, 0.064]
+
+
+def test_result_is_written_as_json(tmp_path, monkeypatch):
+    """The stored file must be plain JSON (numpy values once broke the daily job here)."""
+    import json
+    monkeypatch.setattr(calibration, "FULL", {"null": 50, "fair": 30, "flawed": 5})
+    path = tmp_path / "calibration.json"
+    calibration.run({"toto": 200, "fourd": 300}, full=True, path=path)
+    saved = json.loads(path.read_text())
+    assert isinstance(saved["latest"]["ok"], bool)
+    assert set(saved["games"]) == {"toto", "fourd"} and "flaws" in saved["games"]["toto"]
+    calibration.run({"toto": 200, "fourd": 300}, path=path)  # quick check against the stored run
+    assert json.loads(path.read_text())["latest"]["full"] is False

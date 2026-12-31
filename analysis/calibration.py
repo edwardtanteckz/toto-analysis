@@ -198,12 +198,12 @@ def run_game(game: str, N: int, n: dict, rng) -> dict:
     ids = list(verdict.VERDICT_TESTS[game])
     out = {
         "n_draws": N, "fair_histories": n["fair"], "null_histories": n["null"],
-        "false_alarm": [{"id": t, "raw": r, "adj": a, "ok": lo <= r <= hi}
+        "false_alarm": [{"id": t, "raw": float(r), "adj": float(a), "ok": bool(lo <= r <= hi)}
                         for t, r, a in zip(ids, fair["raw"], fair["adj"])],
-        "family_false_alarm": fair["family"], "family_ok": fair["family"] <= fam_hi,
-        "tolerance": [lo, hi], "family_limit": verdict.ALPHA / 2, "family_tolerance": fam_hi,
+        "family_false_alarm": float(fair["family"]), "family_ok": bool(fair["family"] <= fam_hi),
+        "tolerance": [float(lo), float(hi)], "family_limit": verdict.ALPHA / 2, "family_tolerance": float(fam_hi),
     }
-    out["ok"] = all(r["ok"] for r in out["false_alarm"]) and out["family_ok"]
+    out["ok"] = bool(all(r["ok"] for r in out["false_alarm"]) and out["family_ok"])
     if n["flawed"]:
         flaws = {}
         for flaw, levels in LEVELS[game].items():
@@ -236,8 +236,19 @@ def run(n_draws: dict[str, int], full: bool | None = None, path: Path = OUT, wri
                        "games": {g: {k: r[k] for k in ("n_draws", "fair_histories", "false_alarm", "family_false_alarm",
                                                        "family_ok", "ok", "tolerance")} for g, r in res.items()}}
     if write:
-        path.write_text(json.dumps(saved, indent=1))
+        path.write_text(json.dumps(saved, indent=1, default=_plain))
     return saved
+
+
+def _plain(o):
+    """numpy scalars that slipped through, as plain JSON values."""
+    if isinstance(o, np.bool_):
+        return bool(o)
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, np.floating):
+        return float(o)
+    raise TypeError(type(o))
 
 
 def main() -> None:

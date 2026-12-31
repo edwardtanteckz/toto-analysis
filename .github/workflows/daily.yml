@@ -90,7 +90,8 @@ jobs:
           python -m analysis.verdict check-append-only   # past verdicts are never edited, only added to
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/sgpools.db data/verdicts.jsonl data/calibration.json reports/*.html
+          git add data/sgpools.db reports/*.html
+          for f in data/verdicts.jsonl data/calibration.json; do if [ -f "$f" ]; then git add "$f"; fi; done
           if git diff --cached --quiet; then echo "No data changes"; exit 0; fi
           git commit -m "Daily data update $(date +%F) [skip ci]"
           git pull --rebase --autostash
