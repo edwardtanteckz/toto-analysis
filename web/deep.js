@@ -310,10 +310,10 @@
       : `Draw ${w.last.no}: ${out.map((g) => groupName(g.group)).join(", ")} outside the normal range`;
     $("w-sub").textContent = `${drawDate(w.last.date)}, about ${fmt(w.sold / 1e6, 1)} million sets of six numbers sold, worked out from the prize pool. The expected count allows for how popular ` +
       `the drawn numbers are and for the other groups in the same draw. The normal range holds the middle ${fmt(w.middle * 100)}% of ${fmt(w.n)} past draws.`;
-    $("w-table").innerHTML = `<thead><tr><th>Prize group</th><th class="num">Winners</th><th class="num">Expected</th><th class="num">Normal range</th><th>Result</th>
+    $("w-table").innerHTML = `<thead><tr><th>Prize group</th><th>Result</th><th class="num">Winners</th><th class="num">Expected</th><th class="num">Normal range</th>
         <th class="num">Shortfall caught, one draw</th><th class="num">Shortfall caught, ${w.recent_n} draws</th></tr></thead><tbody>` +
-      w.groups.map((g) => `<tr><td>${groupName(g.group)}<span class="muted">${NEEDS[g.group]}</span></td><td class="num">${fmt(g.actual)}</td><td class="num">${fmt(g.expected)}</td>
-        <td class="num">${fmt(g.from)} to ${fmt(g.to)}</td><td>${verdict(g.ok)}</td><td class="num">${g.caught == null ? "–" : fmt(g.caught * 100) + "%"}</td>
+      w.groups.map((g) => `<tr><td>${groupName(g.group)}<span class="muted">${NEEDS[g.group]}</span></td><td>${verdict(g.ok)}</td><td class="num">${fmt(g.actual)}</td><td class="num">${fmt(g.expected)}</td>
+        <td class="num">${fmt(g.from)} to ${fmt(g.to)}</td><td class="num">${g.caught == null ? "–" : fmt(g.caught * 100) + "%"}</td>
         <td class="num">${fmt(g.recent_caught * 100, 1)}%</td></tr>`).join("") + "</tbody>";
     const small = one.reduce((a, b) => (a.caught < b.caught ? a : b)), big = one.reduce((a, b) => (a.caught > b.caught ? a : b)), held = w.groups.map((g) => g.held_out);
     $("w-control").innerHTML = `<b>Planted fault.</b> Some winners were removed from one group in every past draw. The check notices 9 times in 10 when ${groupName(small.group)} loses

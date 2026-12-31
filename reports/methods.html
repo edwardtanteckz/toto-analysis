@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Methods and limits · Toto Analyzer</title>
+<link rel="alternate" type="application/rss+xml" title="Toto Analyzer: verdict changes" href="api/verdict-changes.xml">
 <style>/* Shared styles for every page (inlined at build time): a calm status page. White cards on a light ground, one ink
    colour, and colour only where it means something. Dark values are chosen, not inverted. */
 :root {
@@ -205,6 +206,11 @@ details > summary { display: inline-flex; align-items: center; min-height: 44px;
 .log .ids { display: block; font: 12px/1.6 var(--mono); color: var(--text-3); overflow-wrap: anywhere; }
 .log .fix { margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: var(--warn-bg); font-size: 14px; }
 .go { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.foot-links { display: inline-flex; flex-wrap: wrap; gap: 4px 20px; }
+.seal-line { margin: 8px 0 0; font-size: 14px; color: var(--text-2); }
+.seals .seal-text td { padding-top: 0; border-top: 0; } .seals tr:has(+ .seal-text) > * { border-bottom: 0; }
+.seals pre { margin: 0 0 8px; padding: 12px 14px; border-radius: 8px; background: var(--surface-0); font: 13px/1.6 var(--mono); overflow-x: auto; }
+.seals .muted { display: block; font-weight: 400; } .seals p.muted { margin: 0 0 10px; }
 .ok-yes { color: var(--good); } .ok-no { color: var(--warn); }
 .prose { max-width: 820px; font-size: 16px; line-height: 1.65; }
 .prose p, .prose ul { margin: 8px 0 12px; } .prose li { margin: 4px 0; } .prose h3 { margin: 26px 0 4px; font-size: 18px; }
@@ -383,9 +389,31 @@ They show how close each test has come to the flag line. They are not past verdi
 
 <h3>How picks are kept</h3>
 <p>The <a href="picks.html">picks</a> are made before each draw, stored in the database and committed to the public repository
-by the daily job, then scored after the draw. The git history gives each commit a date, but the picks are not yet sealed
-with a hash or stamped by an outside time service, so the record relies on the repository's history. Picks never
-change the odds: see <a href="odds.html">odds and return</a>.</p>
+by the daily job, then scored after the draw. Picks never change the odds: see <a href="odds.html">odds and return</a>.</p>
+<ul>
+<li><b>Seal.</b> New picks are written into a fixed text with the time, and the SHA-256 of that text is recorded
+(<code>data/pick_seals.jsonl</code>, only ever added to). From then on the program refuses to change them. If picks must be replaced before
+sales close, a new seal names the old one and both stay on record. A seal made after 18:00 on the day of the
+draw is marked late. Picks made before sealing began are marked unsealed.</li>
+<li><b>Outside timestamp.</b> The hash is sent to the public <a href="https://opentimestamps.org">OpenTimestamps</a> servers, which put it into a Bitcoin
+block. That usually takes a few hours, so a stamp is first <i>pending</i>, then <i>confirmed</i> if the block was made before sales closed, or
+<i>late</i> if not. A block's own time can be off by an hour or two. The proof files are in <code>data/seals/</code> and any OpenTimestamps verifier can
+check them without this site.</li>
+<li><b>Check it yourself.</b> The <a href="luck.html">ledger</a> recomputes every seal in your browser, and <code>verify_picks.py</code> does the same offline with
+nothing but Python. The daily job runs that script too, and publishes nothing if a seal does not match.</li>
+</ul>
+
+<h3>Winner counts</h3>
+<p>The <a href="deep.html#toto">deep tests page</a> compares the number of TOTO winners in each prize group with the number expected for the tickets
+sold. Sales come from Groups 3 and 4, which share a fixed part of the prize pool, and the expected count allows for how popular the drawn
+numbers are (<code>analysis/winners.py</code>). It looks at ticketing, not at the draw, so it has no part in the verdict. Singapore Pools does not
+publish 4D winner counts.</p>
+
+<h3 id="data-files">Data files</h3>
+<p>The values on this site are also published as files at addresses that stay the same. Every JSON file has a <code>format</code> number, which goes
+up if a field is removed or changes meaning, the time it was built (<code>built_at</code>) and the last draw behind it (<code>data_to</code>).
+Check <code>data_to</code> before relying on a copy.</p>
+<ul><li><a href="api/verdict.json">verdict.json</a>: The current verdict for each game: state, the sentence shown on the site, draws covered, flagged tests and when it was recorded.</li><li><a href="api/verdict-history.json">verdict-history.json</a>: Every recorded verdict and correction, newest first, exactly as stored.</li><li><a href="api/latest-draws.json">latest-draws.json</a>: The newest TOTO and 4D results, with TOTO share amounts and winning shares per prize group.</li><li><a href="api/next-picks.json">next-picks.json</a>: The picks for the coming draws, each with its seal.</li><li><a href="api/pick-seals.json">pick-seals.json</a>: Every pick seal: the sealed text, its SHA-256 and the state of its outside timestamp.</li><li><a href="api/verdict-changes.xml">verdict-changes.xml</a>: RSS feed with one item each time a verdict changes.</li></ul>
 
 <h3>Known gaps</h3>
 <ul>
@@ -408,7 +436,7 @@ an old result, the old verdict record stays and a dated correction is added besi
 <tbody><tr><td>2026-12-31</td><td class="num">1</td><td>First fixed verdict rule: 6 TOTO and 5 4D tests on all draws, Holm adjustment within each game with half the 5% budget each, and a flag must repeat after 26 new TOTO or 39 new 4D draws.</td></tr></tbody></table></div>
 </div></section>
 </main>
-<footer class="site-foot"><div class="site-foot-in"><span>Results from Singapore Pools, checked daily. Page built 31 Dec 2026 11:40.</span><a href="https://github.com/edwardtanteckz/toto-analysis/issues">Report an error</a></div></footer>
+<footer class="site-foot"><div class="site-foot-in"><span>Results from Singapore Pools, checked daily. Page built 31 Dec 2026 14:25.</span><span class="foot-links"><a href="methods.html#data-files">Data files</a><a href="https://github.com/edwardtanteckz/toto-analysis/issues">Report an error</a></span></div></footer>
 <script>
 const DATA = {"picks":{"toto":{"next":{"date":"2027-01-01","sets":[{"lens":"Anti-popular","numbers":[15,33,39,41,44,46],"rationale":"Numbers other players tend to avoid (from Singapore Pools winning-share data + birthday/lucky-number prior). Same odds, but fewer people to share a win with."},{"lens":"Typical profile","numbers":[17,19,27,31,34,44],"rationale":"Sum 172 (middle 50% is 127\u2013172), 4 odd, spread across decades. Common shapes are common only because most combinations look like this."},{"lens":"Bayesian posterior","numbers":[5,20,33,37,41,48],"rationale":"Drawn from the posterior over number probabilities given past draws. The posterior is almost uniform, so this is close to random."},{"lens":"Most common","numbers":[8,15,22,40,46,49],"rationale":"The 6 numbers drawn most often in 1,253 6/49 draws: 8 (165x), 15 (178x), 22 (169x), 40 (176x), 46 (170x), 49 (167x); a fair machine averages 153 each. Past frequency doesn't change future odds."},{"lens":"RL agent","numbers":[1,4,27,35,40,44],"rationale":"Deep reinforcement-learning agent (PPO + Population Based Training), its 6 most likely numbers (first-pick chance 4.8\u20138.8% each vs 2.0% uniform). On unseen 2025+ draws it returned -54% per $1 vs -44% for a random ticket. It can't predict a random draw; see the RL pages."}]}},"fourd":{"next":{"date":"2027-01-02","sets":[{"lens":"Most common pattern","numbers":"0462","rationale":"All four digits different, the most common pattern (50.4% of numbers). Every number still has the same odds."},{"lens":"Bayesian digit posterior","numbers":"7425","rationale":"Each digit drawn from its position's posterior given past results. Posteriors are almost uniform."},{"lens":"Pure random","numbers":"6406","rationale":"Uniform 0000\u20139999. 4D pays fixed prizes, so no number is worth more than another."},{"lens":"Most common","numbers":"9395","rationale":"The number that has won most often: 22 times among 95,749 prize numbers in 4,163 draws (a fair machine averages 9.6). Past frequency doesn't change future odds."},{"lens":"Posterior mean","numbers":"0796","rationale":"Each position's digit with the highest posterior mean probability (flat Dirichlet prior + all draws): pos 1 '0' 0.1011, pos 2 '7' 0.1012, pos 3 '9' 0.1024, pos 4 '6' 0.1022 vs 0.1000 if fair."},{"lens":"RL agent","numbers":"2929","rationale":"Deep reinforcement-learning agent (PPO + Population Based Training), its most likely digit in each position (16%, 33%, 36%, 23% vs 10% uniform). On unseen 2025+ draws it returned -38% per $1 vs -34% for a random ticket. It can't predict a random draw; see the RL pages."}]}}}};
 </script>

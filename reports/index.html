@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fairness monitor · Toto Analyzer</title>
+<link rel="alternate" type="application/rss+xml" title="Toto Analyzer: verdict changes" href="api/verdict-changes.xml">
 <style>/* Shared styles for every page (inlined at build time): a calm status page. White cards on a light ground, one ink
    colour, and colour only where it means something. Dark values are chosen, not inverted. */
 :root {
@@ -205,6 +206,11 @@ details > summary { display: inline-flex; align-items: center; min-height: 44px;
 .log .ids { display: block; font: 12px/1.6 var(--mono); color: var(--text-3); overflow-wrap: anywhere; }
 .log .fix { margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: var(--warn-bg); font-size: 14px; }
 .go { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.foot-links { display: inline-flex; flex-wrap: wrap; gap: 4px 20px; }
+.seal-line { margin: 8px 0 0; font-size: 14px; color: var(--text-2); }
+.seals .seal-text td { padding-top: 0; border-top: 0; } .seals tr:has(+ .seal-text) > * { border-bottom: 0; }
+.seals pre { margin: 0 0 8px; padding: 12px 14px; border-radius: 8px; background: var(--surface-0); font: 13px/1.6 var(--mono); overflow-x: auto; }
+.seals .muted { display: block; font-weight: 400; } .seals p.muted { margin: 0 0 10px; }
 .ok-yes { color: var(--good); } .ok-no { color: var(--warn); }
 .prose { max-width: 820px; font-size: 16px; line-height: 1.65; }
 .prose p, .prose ul { margin: 8px 0 12px; } .prose li { margin: 4px 0; } .prose h3 { margin: 26px 0 4px; font-size: 18px; }
@@ -353,7 +359,7 @@ Past months were re-run with today’s tests; the verdicts recorded at the time 
 <ol class="log"><li><span class="when">31 Dec 2026</span><div><b>TOTO: no evidence of bias.</b> First verdict recorded.<span class="ids">to draw 4247 · data 5d678802 · code 28f8786</span></div></li><li><span class="when">31 Dec 2026</span><div><b>4D: no evidence of bias.</b> First verdict recorded.<span class="ids">to draw 5581 · data fc74e996 · code 28f8786</span></div></li><li><span class="when">31 Dec 2026</span><div><b>Method 1 in use.</b> First fixed verdict rule: 6 TOTO and 5 4D tests on all draws, Holm adjustment within each game with half the 5% budget each, and a flag must repeat after 26 new TOTO or 39 new 4D draws.</div></li></ol><a class="go" href="verdict.html">Full verdict history</a></article>
 </section>
 </main>
-<footer class="site-foot"><div class="site-foot-in"><span>Results from Singapore Pools, checked daily. Page built 31 Dec 2026 11:40.</span><a href="https://github.com/edwardtanteckz/toto-analysis/issues">Report an error</a></div></footer>
+<footer class="site-foot"><div class="site-foot-in"><span>Results from Singapore Pools, checked daily. Page built 31 Dec 2026 14:25.</span><span class="foot-links"><a href="methods.html#data-files">Data files</a><a href="https://github.com/edwardtanteckz/toto-analysis/issues">Report an error</a></span></div></footer>
 <script>
 const DATA = {"picks":{"toto":{"next":{"date":"2027-01-01","sets":[{"lens":"Anti-popular","numbers":[15,33,39,41,44,46],"rationale":"Numbers other players tend to avoid (from Singapore Pools winning-share data + birthday/lucky-number prior). Same odds, but fewer people to share a win with."},{"lens":"Typical profile","numbers":[17,19,27,31,34,44],"rationale":"Sum 172 (middle 50% is 127\u2013172), 4 odd, spread across decades. Common shapes are common only because most combinations look like this."},{"lens":"Bayesian posterior","numbers":[5,20,33,37,41,48],"rationale":"Drawn from the posterior over number probabilities given past draws. The posterior is almost uniform, so this is close to random."},{"lens":"Most common","numbers":[8,15,22,40,46,49],"rationale":"The 6 numbers drawn most often in 1,253 6/49 draws: 8 (165x), 15 (178x), 22 (169x), 40 (176x), 46 (170x), 49 (167x); a fair machine averages 153 each. Past frequency doesn't change future odds."},{"lens":"RL agent","numbers":[1,4,27,35,40,44],"rationale":"Deep reinforcement-learning agent (PPO + Population Based Training), its 6 most likely numbers (first-pick chance 4.8\u20138.8% each vs 2.0% uniform). On unseen 2025+ draws it returned -54% per $1 vs -44% for a random ticket. It can't predict a random draw; see the RL pages."}]}},"fourd":{"next":{"date":"2027-01-02","sets":[{"lens":"Most common pattern","numbers":"0462","rationale":"All four digits different, the most common pattern (50.4% of numbers). Every number still has the same odds."},{"lens":"Bayesian digit posterior","numbers":"7425","rationale":"Each digit drawn from its position's posterior given past results. Posteriors are almost uniform."},{"lens":"Pure random","numbers":"6406","rationale":"Uniform 0000\u20139999. 4D pays fixed prizes, so no number is worth more than another."},{"lens":"Most common","numbers":"9395","rationale":"The number that has won most often: 22 times among 95,749 prize numbers in 4,163 draws (a fair machine averages 9.6). Past frequency doesn't change future odds."},{"lens":"Posterior mean","numbers":"0796","rationale":"Each position's digit with the highest posterior mean probability (flat Dirichlet prior + all draws): pos 1 '0' 0.1011, pos 2 '7' 0.1012, pos 3 '9' 0.1024, pos 4 '6' 0.1022 vs 0.1000 if fair."},{"lens":"RL agent","numbers":"2929","rationale":"Deep reinforcement-learning agent (PPO + Population Based Training), its most likely digit in each position (16%, 33%, 36%, 23% vs 10% uniform). On unseen 2025+ draws it returned -38% per $1 vs -34% for a random ticket. It can't predict a random draw; see the RL pages."}]}}}};
 </script>
