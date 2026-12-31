@@ -1,7 +1,7 @@
 {
  "format": 1,
  "about": "Every pick seal: the sealed text, its SHA-256 and the state of its outside timestamp.",
- "built_at": "2026-12-31T14:39:14+08:00",
+ "built_at": "2027-01-01T04:52:15+08:00",
  "data_to": {
   "toto": {
    "draw_no": 4247,
@@ -24,7 +24,9 @@
    "sha256": "2d7b635390e8fb769764eb654490aa24d8243cb8583e85659c325cb5c08d09cb",
    "text": "toto-analysis pick seal, format 1\ngame: 4D\ndraw date: 2027-01-02\npicks made: 2026-12-31T07:34:56+08:00\nsealed at: 2026-12-31T14:24:26+08:00\ncode: 92ec6cb4e432\nseed salt: 0\npicks:\n1 | Most common pattern | 0462\n2 | Bayesian digit posterior | 7425\n3 | Pure random | 6406\n4 | Most common | 9395\n5 | Posterior mean | 0796\n6 | RL agent | 2929\n",
    "replaced_by": null,
-   "stamp": "pending"
+   "stamp": "confirmed",
+   "block": 982409,
+   "block_time": "2026-12-31T14:55:52+08:00"
   },
   {
    "draw_date": "2027-01-01",
@@ -36,7 +38,9 @@
    "sha256": "febd79edcb26ca98ec0194e5995ea212d1571cbca4160cbfb86763b0d84f3836",
    "text": "toto-analysis pick seal, format 1\ngame: TOTO\ndraw date: 2027-01-01\npicks made: 2026-12-29T07:43:32+08:00\nsealed at: 2026-12-31T14:24:26+08:00\ncode: 92ec6cb4e432\nseed salt: 0\npicks:\n1 | Anti-popular | 15 33 39 41 44 46\n2 | Typical profile | 17 19 27 31 34 44\n3 | Bayesian posterior | 05 20 33 37 41 48\n4 | Most common | 08 15 22 40 46 49\n5 | RL agent | 01 04 27 35 40 44\n",
    "replaced_by": null,
-   "stamp": "pending"
+   "stamp": "confirmed",
+   "block": 982407,
+   "block_time": "2026-12-31T14:30:18+08:00"
   }
  ]
 }

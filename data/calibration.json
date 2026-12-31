@@ -465,100 +465,100 @@
  },
  "power": 0.8,
  "latest": {
-  "at": "2026-12-31T14:39:13",
-  "full": true,
+  "at": "2027-01-01T04:52:03",
+  "full": false,
   "ok": true,
   "games": {
    "toto": {
     "n_draws": 1253,
-    "fair_histories": 1000,
+    "fair_histories": 300,
     "false_alarm": [
      {
       "id": "chi2",
-      "raw": 0.064,
-      "adj": 0.003,
+      "raw": 0.06,
+      "adj": 0.0033333333333333335,
       "ok": true
      },
      {
       "id": "max_count",
-      "raw": 0.046,
-      "adj": 0.001,
+      "raw": 0.043333333333333335,
+      "adj": 0.006666666666666667,
       "ok": true
      },
      {
       "id": "min_count",
-      "raw": 0.048,
-      "adj": 0.002,
+      "raw": 0.05333333333333334,
+      "adj": 0.0,
       "ok": true
      },
      {
       "id": "lag1",
-      "raw": 0.063,
-      "adj": 0.003,
+      "raw": 0.06333333333333334,
+      "adj": 0.006666666666666667,
       "ok": true
      },
      {
       "id": "gap_chi2",
-      "raw": 0.05,
-      "adj": 0.003,
+      "raw": 0.05333333333333334,
+      "adj": 0.006666666666666667,
       "ok": true
      },
      {
       "id": "ks_sum",
-      "raw": 0.052,
-      "adj": 0.006,
+      "raw": 0.03666666666666667,
+      "adj": 0.0,
       "ok": true
      }
     ],
-    "family_false_alarm": 0.018,
+    "family_false_alarm": 0.02,
     "family_ok": true,
     "ok": true,
     "tolerance": [
-     0.02732523980281159,
-     0.07267476019718841
+     0.008601741179932058,
+     0.09139825882006794
     ]
    },
    "fourd": {
     "n_draws": 4163,
-    "fair_histories": 1000,
+    "fair_histories": 300,
     "false_alarm": [
      {
       "id": "pos_chi2",
-      "raw": 0.072,
-      "adj": 0.006,
+      "raw": 0.02,
+      "adj": 0.0,
       "ok": true
      },
      {
       "id": "max_dev",
-      "raw": 0.054,
-      "adj": 0.011,
+      "raw": 0.03666666666666667,
+      "adj": 0.0,
       "ok": true
      },
      {
       "id": "pattern",
-      "raw": 0.058,
-      "adj": 0.002,
+      "raw": 0.04,
+      "adj": 0.0,
       "ok": true
      },
      {
       "id": "repeats",
-      "raw": 0.033,
+      "raw": 0.03333333333333333,
       "adj": 0.0,
       "ok": true
      },
      {
       "id": "runs_first",
-      "raw": 0.052,
-      "adj": 0.004,
+      "raw": 0.03666666666666667,
+      "adj": 0.0033333333333333335,
       "ok": true
      }
     ],
-    "family_false_alarm": 0.023,
+    "family_false_alarm": 0.0033333333333333335,
     "family_ok": true,
     "ok": true,
     "tolerance": [
-     0.02732523980281159,
-     0.07267476019718841
+     0.008601741179932058,
+     0.09139825882006794
     ]
    }
   }
