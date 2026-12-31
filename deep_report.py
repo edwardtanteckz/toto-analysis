@@ -4,9 +4,11 @@
 Six sections per game, all in analysis/deep/:
   bit tests (NIST SP 800-22 style) · lottery-exact tests (pairs, triples, order statistics) ·
   ML distinguisher · betting agents (anytime-valid) · software-generator forensics · Chinese calendar and stars
+and, for TOTO, the winner counts per prize group (analysis/winners.py), which look at the tickets and not the draw.
 
     python deep_report.py            # full build (about 2 minutes)
     python deep_report.py --quick    # fewer simulations, for a preview (about 30 seconds)
+    python deep_report.py --restyle  # only redraw the page around its stored tests (refreshes the winner counts)
     python deep_report.py --open
 """
 from __future__ import annotations
@@ -18,7 +20,7 @@ import time
 from pathlib import Path
 
 import report_pages
-from analysis import stats
+from analysis import stats, winners
 from analysis.deep import betting, bits, calendar_cn, distinguisher, exact, prng
 from eda_report import _clean
 from sgpools import db
@@ -107,11 +109,26 @@ def _write(payload: str, out_dir: Path) -> list[Path]:
 
 
 def restyle(out_dir: Path = report_pages.REPORTS) -> list[Path]:
-    """Rebuild the page around the results already in it (after a design change), without running the tests."""
+    """Rebuild the page around the test results already in it (after a design change). Only the winner counts,
+    which take seconds, are worked out again."""
     payload = report_pages.embedded_data(PAGE, out_dir)
     if not payload:
         raise SystemExit("No built deep tests page to restyle - run without --restyle.")
-    return _write(payload, out_dir)
+    data = json.loads(payload)
+    data["toto"]["winners"] = _winners()
+    return _write(_payload(data), out_dir)
+
+
+def _winners() -> dict | None:
+    conn = db.connect()
+    try:
+        return _clean(_timed("toto/winners", winners.from_db, conn))
+    finally:
+        conn.close()
+
+
+def _payload(data: dict) -> str:
+    return json.dumps(data, separators=(",", ":"), default=_np).replace("</", "<\\/")
 
 
 def build(quick: bool = False, out_dir: Path = report_pages.REPORTS) -> list[Path]:
@@ -125,8 +142,8 @@ def build(quick: bool = False, out_dir: Path = report_pages.REPORTS) -> list[Pat
     n = QUICK if quick else FULL
     log.info("deep tests on %d TOTO and %d 4D draws (%s)", len(toto), len(fourd), "quick" if quick else "full")
     data = _clean({"toto": analyse("toto", toto, n), "fourd": analyse("fourd", fourd, n), "settings": n, "quick": quick})
-    payload = json.dumps(data, separators=(",", ":"), default=_np).replace("</", "<\\/")
-    return _write(payload, out_dir)
+    data["toto"]["winners"] = _winners()
+    return _write(_payload(data), out_dir)
 
 
 def _np(o):

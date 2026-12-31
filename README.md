@@ -30,13 +30,13 @@ pages in the URL hash, e.g. `luck.html#4d`. Light and dark follow the system, wi
 | Page | Contents |
 |---|---|
 | **Fairness monitor** (`index.html`) | The home page. Today's verdict per game, two years of every verdict test as monthly bars against the flag line (see *Monthly test history* below), what the tests can catch, and the latest entries of the verdict log |
-| **Next draw and results** (`picks.html`) | Picks for the next draw, the last draw vs the picks (with a link to the official result), recent draws (4D: top 3 prizes) |
-| **Ledger** (`luck.html`) | What $1 on every stored pick would have done: spent, won back and net for both games, running totals against the average result at these odds, and results by method. Then, one game at a time: prizes won vs expected, luck percentile, matched numbers vs the exact expected distribution (4D: closest near-miss across all 23 winners), running total per method, every pick vs its draw. TOTO also shows the estimated popularity of each number with players |
+| **Next draw and results** (`picks.html`) | Picks for the next draw, the last draw vs the picks (with a link to the official result), recent draws (4D: top 3 prizes). Shows each draw's pick seal and its outside timestamp |
+| **Ledger** (`luck.html`) | What $1 on every stored pick would have done: spent, won back and net for both games, running totals against the average result at these odds, and results by method. **Check the picks yourself** recomputes every pick seal in the browser. Then, one game at a time: prizes won vs expected, luck percentile, matched numbers vs the exact expected distribution (4D: closest near-miss across all 23 winners), running total per method, every pick vs its draw. TOTO also shows the estimated popularity of each number with players |
 | **Odds and return** (`odds.html`) | Odds per TOTO prize group and 4D prize, typical and average prizes from the data, and the average return per $1 (TOTO about 55¢, 4D Big 65.9¢, Small 58¢): the context for the ledger |
 | **Draw explorer** (`eda.html`) | How often each ball (TOTO) or digit and place (4D) was drawn, one mark each, against the range for any one of them and the limits for the most extreme. Pick a mark to read it. Then a period heatmap and top-3 table, Bayesian Dirichlet–multinomial posteriors with Bayes factors, randomness tests (chi-square, runs, KS on sums, lag-1 serial correlation, gap test, pair co-occurrence, 4D digit/pattern/repeat tests) with Benjamini–Hochberg correction, and their null distributions |
-| **Deep tests** (`deep.html`) | Six harder looks at the same question, most with a planted-flaw control: NIST SP 800-22 bit tests on an exactly-uniform bitstream built from the draws; lottery-exact tests (all pairs and triples, order statistics, carry-over); an ML distinguisher (can a neural network tell real draws from simulated fair ones on held-out data?); betting agents paid at fair odds (anytime-valid e-values); software-generator forensics (autocorrelation, hidden period, LCG fit, seed replay); Chinese calendar and star features (lunar month, zodiac, 五行, 二十八宿, 值星, 九星) vs the numbers drawn, with an out-of-sample check. One Benjamini–Hochberg correction across every test on the page. Exploratory: never changes the verdict |
+| **Deep tests** (`deep.html`) | Six harder looks at the same question, most with a planted-flaw control: NIST SP 800-22 bit tests on an exactly-uniform bitstream built from the draws; lottery-exact tests (all pairs and triples, order statistics, carry-over); an ML distinguisher (can a neural network tell real draws from simulated fair ones on held-out data?); betting agents paid at fair odds (anytime-valid e-values); software-generator forensics (autocorrelation, hidden period, LCG fit, seed replay); Chinese calendar and star features (lunar month, zodiac, 五行, 二十八宿, 值星, 九星) vs the numbers drawn, with an out-of-sample check. One Benjamini–Hochberg correction across every test on the page. Below them, for TOTO, **winner counts** per prize group against the number expected for the tickets sold (tickets, not the draw). Exploratory: never changes the verdict |
 | **Verdict history** (`verdict.html`) | The verdict per game, the tests that count (statistic, p, adjusted p, result), the timeline of past verdicts with the reason for each change and any corrections, and how reliable each test is: false-alarm rate on fair data and the smallest planted flaw it catches |
-| **Methods and limits** (`methods.html`) | Data source and checks, periods covered, the tests that count, the flag rule, how picks are kept, known gaps (no draw machine or ball set data is published), how to report an error, and the dated method changes |
+| **Methods and limits** (`methods.html`) | Data source and checks, periods covered, the tests that count, the flag rule, how picks are kept and sealed, the data files, known gaps (no draw machine or ball set data is published), how to report an error, and the dated method changes |
 | **RL: Training results** (`rl-results.html`) | The deep RL agent's training: validation return per agent, every hyperparameter as PBT tunes it, fine-tuning events, diagnostics, the held-out test verdict, what the agent learned, best hyperparameters |
 | **RL: How the model works** (`rl-model.html`) | Environment, state features, network, ticket sampling, PPO, PBT, the entropy floor, scoring, and every hyperparameter |
 
@@ -65,6 +65,10 @@ python -m analysis.history                 # fill in the monthly test history (a
 python deep_report.py --open               # build deep.html (about 2 min; --quick for a faster preview)
 python deep_report.py --restyle && python rl_report.py   # after a design change: rebuild these pages around their current results
 python make_picks.py --show                # picks for the next TOTO and 4D draws
+python make_picks.py --supersede "reason" --game toto   # replace sealed picks before sales close (the old ones stay on record)
+python verify_picks.py                     # recompute every pick seal (needs only Python, no packages)
+python -m analysis.seals show              # every seal and the state of its outside timestamp
+python -m analysis.winners                 # TOTO winner counts per prize group against expected
 python -m sgpools.notify --test           # send a test message now
 python results_alert.py --latest --dry-run  # preview the post-draw results alert for the latest draw
 ```
@@ -78,6 +82,9 @@ python results_alert.py --latest --dry-run  # preview the post-draw results aler
 | `sgpools/notify.py` | Telegram + Slack sender; `python -m sgpools.notify --test` / `--chat-id` |
 | `update_db.py` | Backfill / incremental update |
 | `analysis/picks.py`, `make_picks.py` | Pre-draw picks, popularity model, scoring past picks |
+| `analysis/seals.py`, `verify_picks.py`, `web/seals.js` | Pick seals and outside timestamps; the offline and in-browser checks |
+| `analysis/winners.py` | TOTO winner counts per prize group against expected |
+| `feeds.py` | Data files in `reports/api/` and the RSS feed |
 | `analysis/stats.py` | Monte Carlo, Dirichlet–multinomial, randomness tests, period breakdowns |
 | `results_alert.py` | 10pm post-draw results + pick hits for TOTO and 4D, then the upcoming draws (deduped via `result_alerts`) |
 | `run_daily.py` | Scheduled entrypoint: update → score/generate picks → rebuild report → alert; sends errors as a notification |
@@ -155,6 +162,46 @@ after K more draws*, *Evidence of bias …*, or *Not updated: data check failed 
 - **Draw machine and ball set:** not published by Singapore Pools (checked 31 Dec 2026), so not tested; noted on the
   methods page.
 
+## Pick seals
+
+New picks are sealed by the daily job (`analysis/seals.py`): a fixed text with the game, draw date, picks, methods, time
+and code version, and its SHA-256, one line per seal in `data/pick_seals.jsonl`. That file is append-only, like the verdicts.
+
+- **Locked.** `picks.ensure()` no longer changes a sealed draw and `--regenerate` refuses. `--supersede "reason"` adds a
+  new seal that names the old one, only before 6pm on the day of the draw. A seal made later is marked late. Picks from
+  before sealing began are unsealed.
+- **Outside timestamp.** Each hash goes to the public OpenTimestamps servers (free, no account). The proof is
+  `data/seals/<id>.txt.ots`, next to the sealed text, for `ots verify`. Later runs collect the Bitcoin block and check
+  it: *pending*, *confirmed* (block made before sales closed) or *late*. If the servers are down, the job reports it and
+  tries again next time; the picks are sealed all the same. The results alert carries the first 16 characters of each hash.
+- **Checks.** `verify_picks.py` recomputes every hash and compares the sealed picks with the database. The daily job
+  runs it and publishes nothing on a mismatch. The ledger page does the same check in the browser.
+
+## Data files
+
+Written with the pages to `reports/api/` (`feeds.py`) and published at fixed addresses:
+
+| Address under https://edwardtanteckz.github.io/toto-analysis/ | Contents |
+|---|---|
+| `api/verdict.json` | Current verdict for both games |
+| `api/verdict-history.json` | Every recorded verdict and correction |
+| `api/latest-draws.json` | Newest TOTO and 4D results |
+| `api/next-picks.json` | Picks for the coming draws, with their seals |
+| `api/pick-seals.json` | Every pick seal; `python verify_picks.py pick-seals.json` checks a downloaded copy |
+| `api/verdict-changes.xml` | RSS: one item per verdict change |
+
+Each JSON file has `format` (raised when a field is removed or changes meaning), `built_at` and `data_to`, the last draw
+behind it.
+
+## Winner counts
+
+`analysis/winners.py` compares the winners of each TOTO prize group with the number expected, for the deep tests page.
+Sales come from Groups 3 and 4 (5.5% and 3% of a prize pool that is 54% of stakes after GST). Expected counts allow for
+popular numbers through a weight per number, fitted to past winner counts, and for the other groups in the same draw.
+The normal range is the middle 99% of past draws, each predicted by a fit without it. A planted shortfall is caught 9
+times in 10 from about 10% (Group 7) to 45% (Group 3) in one draw. It looks at ticketing, not the draw, and never changes
+the verdict. 4D winner counts are not published.
+
 ## Database tables
 
 `toto_draws`, `toto_prizes`, `fourd_draws`, `fourd_numbers` (long format: first/second/third/starter/consolation;
@@ -170,7 +217,7 @@ sqlite3 data/sgpools.db "SELECT draw_date, n1,n2,n3,n4,n5,n6, additional, group1
 
 The workflow runs daily at 09:23 and 22:07 Singapore, with backup runs at 10:47 and 23:41 (GitHub sometimes delays or skips scheduled runs). All are safe to run: each alert is recorded once sent. A draw's results alert is never sent before 10pm, even when GitHub starts a delayed morning run in the evening (this happens: morning runs have started as late as 8pm); one missed at night goes out with the next morning's run.
 Each run first runs the tests (nothing is updated or published if they fail).
-After each run it commits `data/sgpools.db`, `data/verdicts.jsonl`, `data/calibration.json`, `data/test_history.json` and `reports/*.html` back to `main`, so **`git pull` before
+After each run it commits `data/sgpools.db`, `data/verdicts.jsonl`, `data/calibration.json`, `data/test_history.json`, `data/pick_seals.jsonl`, `data/seals/`, `reports/*.html` and `reports/api/` back to `main`, so **`git pull` before
 looking at the report or running anything locally**. The published page is
 **https://edwardtanteckz.github.io/toto-analysis/** (GitHub Pages, updated by every scheduled or manual `daily` run
 and linked from the alerts).

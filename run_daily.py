@@ -11,7 +11,7 @@ import eda_report
 import report_pages
 import results_alert
 import update_db
-from analysis import datacheck, picks
+from analysis import datacheck, picks, seals
 from sgpools import db, notify
 
 log = logging.getLogger("run_daily")
@@ -40,9 +40,23 @@ def main() -> None:
         log.exception("picks failed")
         errors.append("Picks failed:\n" + traceback.format_exc(limit=2))
 
+    # Seal the new picks, have the seal timestamped outside, and follow up earlier timestamps. A problem here is
+    # reported but never stops the picks or the pages.
+    sealed = False
+    try:
+        conn = db.connect()
+        try:
+            sealed, problems = seals.run(conn)
+        finally:
+            conn.close()
+        errors += [f"Pick seals: {p}" for p in problems]
+    except Exception:
+        log.exception("sealing failed")
+        errors.append("Sealing the picks failed:\n" + traceback.format_exc(limit=2))
+
     try:
         pages = eda_report.ANALYZER_PAGES + eda_report.TRUST_PAGES
-        if any(added.values()) or new_picks or not all((report_pages.REPORTS / report_pages.FILE[pg]).exists() for pg in pages):
+        if any(added.values()) or new_picks or sealed or not all((report_pages.REPORTS / report_pages.FILE[pg]).exists() for pg in pages):
             eda_report.build()
             # The verdict says "Not updated" for a game whose data fails a check; say which rule and draw here too.
             for game, fails in eda_report.LAST.get("checks", {}).items():
@@ -66,11 +80,20 @@ def main() -> None:
         errors.append("Deep tests build failed:\n" + traceback.format_exc(limit=2))
 
     # The 10pm results alert after every draw also carries the next TOTO draw, its estimated prize and the picks.
+    before = len(seals.load())
     try:
         results_alert.run()
     except Exception:
         log.exception("results alert failed")
         errors.append("Results alert failed:\n" + traceback.format_exc(limit=2))
+
+    # The alert can make and seal the next picks itself, when Singapore Pools announces the draw between the two steps.
+    if len(seals.load()) != before:
+        try:
+            eda_report.build()
+        except Exception:
+            log.exception("report rebuild failed")
+            errors.append("Report rebuild after the alert failed:\n" + traceback.format_exc(limit=2))
 
     if errors:
         try:

@@ -15,7 +15,7 @@ from math import comb
 
 import numpy as np
 
-from analysis import stats
+from analysis import seals, stats
 from sgpools import db
 
 TOTO_ODDS = comb(49, 6)                       # 13,983,816
@@ -29,7 +29,7 @@ DRAW_TIME = time(18, 30)
 # Lenses no longer generated; their stored picks are removed. TOTO "Posterior mean" with a flat prior ranked
 # numbers exactly like raw counts, so it always repeated "Most common".
 RETIRED = {"toto": ("Posterior mean",)}
-# Lenses recomputed on every run until their draw is scored: the RL agent's pick follows the latest trained model.
+# Lenses recomputed on every run until their draw is sealed: the RL agent's pick follows the latest trained model.
 REFRESH = ("RL agent",)
 
 LUCKY = {8: 0.03, 18: 0.03, 28: 0.03, 38: 0.02, 48: 0.01, 7: 0.02, 9: 0.015, 3: 0.01, 6: 0.01, 13: -0.01}
@@ -333,13 +333,23 @@ def get_picks(conn, game: str, draw_date: date) -> list[dict]:
     return [dict(r, numbers=json.loads(r["numbers"])) for r in rows]
 
 
-def ensure(conn, game: str, draw_date: date, regenerate: bool = False) -> bool:
-    """Create picks for (game, draw_date) if missing. Returns True if new picks were written."""
+def ensure(conn, game: str, draw_date: date, regenerate: bool = False, supersede: str | None = None) -> bool:
+    """Create picks for (game, draw_date) if missing. Returns True if new picks were written.
+
+    The picks of a sealed draw never change, unless `supersede` gives a reason before sales close: the caller then
+    seals the replacement, and the old picks stay in the seal file."""
+    sealed = [d for g, d in seals.current(seals.load()) if g == game]
     retired = RETIRED.get(game, ())
     if retired:
+        marks = lambda values: ",".join("?" * len(values))
         with conn:
-            conn.execute(f"DELETE FROM picks WHERE game=? AND lens IN ({','.join('?' * len(retired))})", (game, *retired))
+            conn.execute(f"DELETE FROM picks WHERE game=? AND lens IN ({marks(retired)}) AND draw_date NOT IN ({marks(sealed)})",
+                         (game, *retired, *sealed))
     existing = get_picks(conn, game, draw_date)
+    if existing and draw_date.isoformat() in sealed:
+        if not regenerate:
+            return False
+        check_may_replace(game, draw_date, supersede)
     gen = _toto_sets if game == "toto" else _fourd_sets
     if existing and not regenerate:
         # Picks made before a lens was added get the new lenses appended; the sets already
@@ -379,10 +389,29 @@ def ensure(conn, game: str, draw_date: date, regenerate: bool = False) -> bool:
     return True
 
 
-def ensure_next(conn, regenerate: bool = False) -> tuple[dict[str, date], bool]:
+def check_may_replace(game: str, draw_date: date, supersede: str | None) -> None:
+    """Raise SealedError when the picks of this draw are sealed and may not be replaced."""
+    d = draw_date.isoformat()
+    if not seals.is_sealed(game, d):
+        return
+    name = f"The {seals.NAMES[game]} picks for {d} are sealed"
+    if not supersede:
+        raise seals.SealedError(f'{name}. To replace them, use --supersede "reason": the old picks stay on record.')
+    if seals.verdict.sg_now() >= seals.closes(d):
+        raise seals.SealedError(f"{name} and sales have closed, so they can no longer be replaced.")
+
+
+def ensure_next(conn, regenerate: bool = False, supersede: str | None = None,
+                games: tuple[str, ...] = ("toto", "fourd")) -> tuple[dict[str, date], bool]:
     """Make sure the next TOTO and 4D draws have picks. Returns (dates, any_new_picks)."""
-    dates = {"toto": next_toto_date(conn), "fourd": next_fourd_date()}
-    created = [ensure(conn, game, d, regenerate) for game, d in dates.items()]
+    dates = {g: next_toto_date(conn) if g == "toto" else next_fourd_date() for g in games}
+    if regenerate:                      # check every draw first, so a refusal changes nothing
+        for game, d in dates.items():
+            check_may_replace(game, d, supersede)
+    created = [ensure(conn, game, d, regenerate, supersede) for game, d in dates.items()]
+    if supersede:
+        for game, d in dates.items():
+            seals.seal(conn, game, d, replace=supersede)
     return dates, any(created)
 
 
@@ -498,6 +527,22 @@ def _history(conn, game: str) -> list[dict]:
     return list(by_date.values())
 
 
+def latest_draws(conn) -> dict[str, dict]:
+    """The newest result of each game, for the data files."""
+    t = conn.execute("SELECT * FROM toto_draws ORDER BY draw_no DESC LIMIT 1").fetchone()
+    f = conn.execute("SELECT * FROM fourd_draws ORDER BY draw_no DESC LIMIT 1").fetchone()
+    by_cat: dict[str, list[str]] = {}
+    for r in conn.execute("SELECT category, number FROM fourd_numbers WHERE draw_no=? ORDER BY category, position", (f["draw_no"],)):
+        by_cat.setdefault(r["category"], []).append(r["number"])
+    return {"toto": {"draw_no": t["draw_no"], "draw_date": t["draw_date"], "numbers": [t[f"n{i}"] for i in range(1, 7)],
+                     "additional": t["additional"], "group1_prize": t["group1_prize"],
+                     "prizes": [{"group": r["prize_group"], "share_amount": r["share_amount"], "winning_shares": r["winning_shares"] or 0}
+                                for r in conn.execute("SELECT * FROM toto_prizes WHERE draw_no=? ORDER BY prize_group", (t["draw_no"],))]},
+            "fourd": {"draw_no": f["draw_no"], "draw_date": f["draw_date"],
+                      **{k: f[k] for k in ("first", "second", "third")},
+                      **{k: by_cat.get(k, []) for k in ("starter", "consolation")}}}
+
+
 def report_data(conn) -> dict:
     out = {}
     for game, p_any in (("toto", P_TOTO_ANY), ("fourd", P_4D_ANY)):
@@ -537,6 +582,8 @@ def report_data(conn) -> dict:
                          "sets": [{"lens": s["lens"], "numbers": s["numbers"], "result": json.loads(s["result"]), "prize": s["prize"]} for s in sets]}
         out[game] = g
     out["popularity"] = popularity_model(conn)
+    out["seals"] = seals.page_data()
+    out["latest"] = latest_draws(conn)
     out["toto_odds"] = TOTO_ODDS
     out["p_toto_any"] = P_TOTO_ANY
     out["p_4d_any"] = P_4D_ANY

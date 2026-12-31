@@ -42,6 +42,16 @@ __NAV__
       <div class="card c6"><h2>4D</h2><div class="table-scroll"><table id="lg-fourd-table"></table></div></div>
     </section>
   </div>
+  <div class="section-title"><h2>Check the picks yourself</h2><p>Each new set of picks is sealed: a fixed text with the picks and the time, and its
+    SHA-256. Your browser has just recomputed every seal below. An outside service also timestamps each seal in the Bitcoin blockchain, which nobody here can backdate.</p></div>
+  <section class="grid" aria-label="Pick seals">
+    <div class="card c12"><h2 id="sl-title"></h2><p class="sub" id="sl-sub"></p>
+      <div class="table-scroll"><table id="sl-table" class="seals"></table></div>
+      <div id="sl-old"></div>
+      <p class="muted">A check on this page still asks you to trust this page. To skip that, download <a href="api/pick-seals.json">the seals</a> and run
+        <a href="https://github.com/edwardtanteckz/toto-analysis/blob/main/verify_picks.py">verify_picks.py</a> on them offline, or give a text and its proof file
+        to any OpenTimestamps verifier. A seal shows the picks did not change. It says nothing about whether they are any good.</p></div>
+  </section>
   <div class="section-title section-row"><div><h2>Pick by pick</h2><p>How close each stored pick came, one game at a time.</p></div>
     __GAMES__</div>
   <!--/only-->
@@ -51,6 +61,7 @@ __NAV__
     <div class="card c12">
       <h2 id="tp-title">Picks for next draw</h2>
       <p class="sub">One set per method. The last comes from the RL agent.</p>
+      <p class="seal-line" id="tp-seal"></p>
       <div class="picks-row" id="tp-sets"></div>
     </div>
     <div class="card c12">
@@ -163,6 +174,7 @@ __NAV__
     <div class="card c12">
       <h2 id="fp-title">Picks for next draw</h2>
       <p class="sub">One number per method. The last comes from the RL agent. 4D pays fixed prizes, so every number has the same odds and value.</p>
+      <p class="seal-line" id="fp-seal"></p>
       <div class="picks-row" id="fp-sets"></div>
     </div>
     <div class="card c12">

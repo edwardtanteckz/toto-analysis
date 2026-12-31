@@ -59,7 +59,7 @@ def subnav(page: str) -> str:
 
 def footer() -> str:
     return (f'<footer class="site-foot"><div class="site-foot-in"><span>Results from Singapore Pools, checked daily. '
-            f'Page built __GENERATED__.</span><a href="{REPO}/issues">Report an error</a></div></footer>')
+            f'Page built __GENERATED__.</span><span class="foot-links"><a href="methods.html#data-files">Data files</a><a href="{REPO}/issues">Report an error</a></span></div></footer>')
 
 
 def render(template: str, page: str, data_json: str, page_js: str, extra: dict[str, str] | None = None) -> str:

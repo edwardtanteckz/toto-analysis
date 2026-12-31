@@ -17,6 +17,8 @@
 .how { color: var(--text-2); font-size: 14px; margin: 6px 0 0; max-width: 820px; }
 td .muted { display: block; }
 a.jump { color: inherit; }
+.tickets { margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--border); }
+#w-table td, #w-table th { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -140,6 +142,28 @@ __NAV__
     <div class="card c12" id="k-card-folk">
       <h2>Lucky 8, unlucky 4</h2>
       <div class="table-scroll"><table id="k-folk"></table></div>
+    </div>
+
+    <!-- ============================ TICKETS · WINNER COUNTS ============================ -->
+    <div class="sec-head tickets" id="s-winners"><h2>The tickets: winner counts</h2>
+      <p id="w-intro"></p></div>
+    <div class="card c12" id="w-card-now">
+      <h2 id="w-title"></h2>
+      <p class="sub" id="w-sub"></p>
+      <div class="table-scroll"><table id="w-table"></table></div>
+      <p class="control" id="w-control"></p>
+    </div>
+    <div class="card c8" id="w-card-chart">
+      <div class="card-head"><div><h2>Every draw against its normal range</h2>
+        <p class="sub" id="w-chart-sub"></p></div>
+        <select id="w-sel" aria-label="Prize group"></select></div>
+      <div class="chart" id="c-winners"></div>
+    </div>
+    <div class="card c4" id="w-card-odd">
+      <h2>The most unusual counts</h2>
+      <p class="sub">Some draw always has to be the most unusual. People share favourite combinations, so an odd count is not evidence of a fault.</p>
+      <div class="table-scroll"><table id="w-odd"></table></div>
+      <p class="muted" id="w-totals"></p>
     </div>
   </section>
 

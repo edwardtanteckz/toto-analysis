@@ -18,8 +18,9 @@ from datetime import date
 from math import comb, log10
 from statistics import median
 
+import feeds
 import report_pages
-from analysis import calibration, datacheck, history, picks, stats, verdict
+from analysis import calibration, datacheck, history, picks, seals, stats, verdict
 from analysis.verdict import LABEL, STATES
 
 REPO = report_pages.REPO
@@ -340,6 +341,7 @@ def methods_page(vres: dict, cal: dict | None, names: dict[str, dict[str, str]])
         ("order", "draw dates increase with the draw number"),
         ("gaps", "every official draw number in the covered range is present once"),
         ("age", f"the latest draw is no more than {datacheck.MAX_AGE_DAYS} days old")))
+    files = "".join(f'<li><a href="{feeds.FOLDER}/{name}">{name}</a>: {e(text)}</li>' for name, text in feeds.FILES.items())
     lead = ("How the verdict is reached and what it cannot tell you. When the method changes, the change is dated at the bottom, "
             "and every past verdict keeps the method version it was made with.")
     return f"""{_head("Methods and limits", lead)}
@@ -393,9 +395,31 @@ They show how close each test has come to the flag line. They are not past verdi
 
 <h3>How picks are kept</h3>
 <p>The <a href="picks.html">picks</a> are made before each draw, stored in the database and committed to the public repository
-by the daily job, then scored after the draw. The git history gives each commit a date, but the picks are not yet sealed
-with a hash or stamped by an outside time service, so the record relies on the repository's history. Picks never
-change the odds: see <a href="odds.html">odds and return</a>.</p>
+by the daily job, then scored after the draw. Picks never change the odds: see <a href="odds.html">odds and return</a>.</p>
+<ul>
+<li><b>Seal.</b> New picks are written into a fixed text with the time, and the SHA-256 of that text is recorded
+(<code>data/pick_seals.jsonl</code>, only ever added to). From then on the program refuses to change them. If picks must be replaced before
+sales close, a new seal names the old one and both stay on record. A seal made after {seals.SALES_CLOSE:%H:%M} on the day of the
+draw is marked late. Picks made before sealing began are marked unsealed.</li>
+<li><b>Outside timestamp.</b> The hash is sent to the public <a href="https://opentimestamps.org">OpenTimestamps</a> servers, which put it into a Bitcoin
+block. That usually takes a few hours, so a stamp is first <i>pending</i>, then <i>confirmed</i> if the block was made before sales closed, or
+<i>late</i> if not. A block's own time can be off by an hour or two. The proof files are in <code>data/seals/</code> and any OpenTimestamps verifier can
+check them without this site.</li>
+<li><b>Check it yourself.</b> The <a href="luck.html">ledger</a> recomputes every seal in your browser, and <code>verify_picks.py</code> does the same offline with
+nothing but Python. The daily job runs that script too, and publishes nothing if a seal does not match.</li>
+</ul>
+
+<h3>Winner counts</h3>
+<p>The <a href="deep.html#toto">deep tests page</a> compares the number of TOTO winners in each prize group with the number expected for the tickets
+sold. Sales come from Groups 3 and 4, which share a fixed part of the prize pool, and the expected count allows for how popular the drawn
+numbers are (<code>analysis/winners.py</code>). It looks at ticketing, not at the draw, so it has no part in the verdict. Singapore Pools does not
+publish 4D winner counts.</p>
+
+<h3 id="data-files">Data files</h3>
+<p>The values on this site are also published as files at addresses that stay the same. Every JSON file has a <code>format</code> number, which goes
+up if a field is removed or changes meaning, the time it was built (<code>built_at</code>) and the last draw behind it (<code>data_to</code>).
+Check <code>data_to</code> before relying on a copy.</p>
+<ul>{files}</ul>
 
 <h3>Known gaps</h3>
 <ul>

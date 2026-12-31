@@ -5,6 +5,7 @@ import re
 
 import pytest
 
+import feeds
 import report_pages
 import trust_pages
 from analysis import verdict
@@ -40,6 +41,9 @@ def test_links_inside_the_site_work(site, page):
         if href.startswith(("http", "mailto:")):
             continue
         file, _, anchor = href.partition("#")
+        if file.startswith(feeds.FOLDER + "/"):             # a data file, not a page
+            assert (report_pages.REPORTS / file).is_file(), href
+            continue
         target = by_file[file or report_pages.FILE[page]]
         assert not anchor or anchor.split("/")[0] in views or f'id="{anchor}"' in target, href
 

@@ -199,6 +199,11 @@ details > summary { display: inline-flex; align-items: center; min-height: 44px;
 .log .ids { display: block; font: 12px/1.6 var(--mono); color: var(--text-3); overflow-wrap: anywhere; }
 .log .fix { margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: var(--warn-bg); font-size: 14px; }
 .go { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.foot-links { display: inline-flex; flex-wrap: wrap; gap: 4px 20px; }
+.seal-line { margin: 8px 0 0; font-size: 14px; color: var(--text-2); }
+.seals .seal-text td { padding-top: 0; border-top: 0; } .seals tr:has(+ .seal-text) > * { border-bottom: 0; }
+.seals pre { margin: 0 0 8px; padding: 12px 14px; border-radius: 8px; background: var(--surface-0); font: 13px/1.6 var(--mono); overflow-x: auto; }
+.seals .muted { display: block; font-weight: 400; } .seals p.muted { margin: 0 0 10px; }
 .ok-yes { color: var(--good); } .ok-no { color: var(--warn); }
 .prose { max-width: 820px; font-size: 16px; line-height: 1.65; }
 .prose p, .prose ul { margin: 8px 0 12px; } .prose li { margin: 4px 0; } .prose h3 { margin: 26px 0 4px; font-size: 18px; }

@@ -620,8 +620,48 @@
         `${isToto ? totoBalls(s.numbers, true) : `<span class="digits">${s.numbers}</span>`}<span class="why">${s.rationale}</span></div>`).join("");
     }
 
+    const s = P.next && sealOf(game, P.next.date);
+    if (P.next) $(prefix + "p-seal").innerHTML = s
+      ? `Sealed ${sealTime(s.sealed_at)} · <code>${s.sha256.slice(0, 16)}</code> · outside timestamp: ${stampText(s)} · <a href="luck.html">check it on the ledger</a>`
+      : `Not sealed yet. The daily job seals new picks and timestamps the seal.`;
+
     $(prefix + "l-body").innerHTML = lastDraw(game, P);
   }
+
+  // ================================================================ seals (checked by seals.js)
+  const sealOf = (game, d) => PK.seals.find((s) => s.game === game && s.draw_date === d && !s.replaced_by);
+  const sealTime = (iso) => new Date(iso).toLocaleString("en-SG", { timeZone: "Asia/Singapore", day: "numeric", month: "short", year: "numeric",
+    hour: "numeric", minute: "2-digit" });
+  const stampText = (s) => ({
+    confirmed: `<span class="verdict ok">Confirmed</span> in <a href="https://blockstream.info/block-height/${s.block}">Bitcoin block ${s.block}</a>, ${s.block_time ? sealTime(s.block_time) : ""}`,
+    late: `<span class="verdict flag">Late</span>, Bitcoin block ${s.block} came after sales closed`,
+    pending: "Pending, waiting for a Bitcoin block", none: "None" }[s.stamp]);
+
+  function sealTable() {
+    const NAME = { toto: "TOTO", fourd: "4D" }, FILES = "https://github.com/edwardtanteckz/toto-analysis/blob/main/data/seals/";
+    const shown = {};                                       // the picks this page shows, per draw
+    ["toto", "fourd"].forEach((g) => {
+      PK[g].history.forEach((h) => { shown[g + h.date] = h.sets; });
+      if (PK[g].next) shown[g + PK[g].next.date] = PK[g].next.sets;
+    });
+    const rows = PK.seals.map((s) => ({ s, bad: SEALS.check(s, s.replaced_by ? null : shown[s.game + s.draw_date]) }));
+    const failed = rows.filter((r) => r.bad).length, since = PK.seals.length ? PK.seals[PK.seals.length - 1].sealed_at : null;
+    $("sl-title").textContent = !rows.length ? "No picks are sealed yet" : failed ? `${failed} of ${rows.length} seals do not match`
+      : rows.length === 1 ? "The seal matches" : rows.length === 2 ? "Both seals match" : `All ${rows.length} seals match`;
+    $("sl-sub").textContent = since ? `Sealing began on ${sealTime(since).split(",")[0]}. Open a row to see the exact text; its SHA-256 must be the code shown.` : "The daily job seals the next picks it makes.";
+    if (rows.length) $("sl-table").innerHTML = `<thead><tr><th>Draw</th><th>Sealed</th><th>Recomputed here</th><th>Outside timestamp</th></tr></thead><tbody>` +
+      rows.map(({ s, bad }) => `<tr><th>${NAME[s.game]} ${longDate(s.draw_date)}${s.replaced_by ? '<span class="muted">replaced before sales closed</span>' : ""}</th>
+        <td>${sealTime(s.sealed_at)}${s.late ? '<span class="muted">after sales closed</span>' : ""}</td>
+        <td><span class="verdict ${bad ? "flag" : "ok"}">${bad ? "Mismatch" : "Match"}</span>${bad ? `<span class="muted">${bad}</span>` : ""}</td>
+        <td>${stampText(s)}</td></tr>
+        <tr class="seal-text"><td colspan="4"><details><summary>Sealed text and code</summary><pre></pre><p class="muted">SHA-256 <code>${s.sha256}</code>${s.stamp === "none" ? ""
+          : ` · <a href="${FILES}${s.id}.txt.ots">proof file</a>`}</p></details></td></tr>`).join("") + "</tbody>";
+    $("sl-table").querySelectorAll("pre").forEach((p, i) => { p.textContent = PK.seals[i].text; });
+    const old = ["toto", "fourd"].flatMap((g) => PK[g].history.map((h) => [g, h.date])).filter(([g, d]) => !sealOf(g, d)).sort((a, b) => (a[1] < b[1] ? 1 : -1));
+    if (old.length) $("sl-old").innerHTML = `<details><summary>${fmt(old.length)} earlier draws are unsealed</summary><p class="muted">Their picks were stored before sealing began, so only this
+      site's own records date them: ${old.map(([g, d]) => `${NAME[g]} ${dayDate(d)}`).join(", ")}.</p></details>`;
+  }
+  sealTable();
   renderPicks("toto", PK.toto, "t");
   renderPicks("fourd", PK.fourd, "f");
 

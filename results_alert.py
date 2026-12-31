@@ -20,7 +20,7 @@ import os
 import sys
 from datetime import date, datetime, time, timedelta
 
-from analysis import picks
+from analysis import picks, seals
 from sgpools import db, notify, scraper
 
 log = logging.getLogger("results_alert")
@@ -156,9 +156,15 @@ def report_url() -> str | None:
     return None
 
 
+def seal_note(game: str, d: date) -> str | None:
+    """The start of the picks' seal: a second dated copy, kept by whoever receives the alert."""
+    rec = seals.current(seals.load()).get((game, d.isoformat()))
+    return f"Seal: {rec['sha256'][:16]}" if rec else None
+
+
 def upcoming_message(nxt: scraper.NextToto | None, sets: list[dict] | None = None,
                      fourd: tuple[date, list[dict]] | None = None) -> notify.Message:
-    """The upcoming-draw part of the alert: next TOTO draw and estimated prize, then the picks."""
+    """The upcoming-draw part of the alert: next TOTO draw and estimated prize, then the picks and their seals."""
     if nxt is None:  # right after a TOTO draw, before Singapore Pools publishes the next estimate
         slack = ":8ball: *Next TOTO draw:* date and estimated prize not published yet"
         tg = "🎱 <b>Next TOTO draw:</b> date and estimated prize not published yet"
@@ -174,6 +180,10 @@ def upcoming_message(nxt: scraper.NextToto | None, sets: list[dict] | None = Non
             f"{s['set_no']}. `{nums(s)}`  _{s['lens']}_" for s in sets) + f"\n_{ODDS_NOTE}_"
         tg += "\n\n<b>Picks for this draw</b>\n" + "\n".join(
             f"{s['set_no']}. <code>{nums(s)}</code>  <i>{html.escape(s['lens'])}</i>" for s in sets) + f"\n<i>{html.escape(ODDS_NOTE)}</i>"
+        note = seal_note("toto", nxt.draw_date) if nxt else None
+        if note:
+            slack += f"\n_{note}_"
+            tg += f"\n<i>{note}</i>"
     if fourd and fourd[1]:
         d, fsets = fourd
         fwhen = f"{d:%a, %d %b %Y}, 6.30pm"
@@ -182,6 +192,10 @@ def upcoming_message(nxt: scraper.NextToto | None, sets: list[dict] | None = Non
         tg += f"\n\n🔢 <b>4D picks</b> for {html.escape(fwhen)}\n" + "\n".join(
             f"{s['set_no']}. <code>{html.escape(s['numbers'])}</code>  <i>{html.escape(s['lens'])}</i>" for s in fsets) + \
             f"\n<i>{html.escape(FOURD_ODDS_NOTE)}</i>"
+        note = seal_note("fourd", d)
+        if note:
+            slack += f"\n_{note}_"
+            tg += f"\n<i>{note}</i>"
     url = report_url()
     if url:
         slack += f"\n\n<{url}|:bar_chart: Open Toto Analyzer>"
@@ -189,7 +203,7 @@ def upcoming_message(nxt: scraper.NextToto | None, sets: list[dict] | None = Non
     return notify.Message(slack=slack, telegram=tg)
 
 
-def build_message(conn, d: str, now: datetime) -> notify.Message | None:
+def build_message(conn, d: str, now: datetime, seal: bool = True) -> notify.Message | None:
     sections = [s for s in (toto_section(conn, d), fourd_section(conn, d)) if s]
     if not sections:
         return None
@@ -207,6 +221,9 @@ def build_message(conn, d: str, now: datetime) -> notify.Message | None:
             nxt, sets = None, None  # Singapore Pools hasn't published the next draw's estimate yet
         fourd_date = picks.next_fourd_date(now)
         picks.ensure(conn, "fourd", fourd_date)
+        if seal:
+            for problem in seals.seal_next(conn)[1]:
+                log.error("pick seals: %s", problem)
         upcoming = upcoming_message(nxt, sets, (fourd_date, picks.get_picks(conn, "fourd", fourd_date)))
     except Exception:
         log.exception("could not build the upcoming-draw part; sending results only")
@@ -247,7 +264,7 @@ def run(dry_run: bool = False, force: bool = False, for_date: date | None = None
         dates = [for_date.isoformat()] if for_date else pending_dates(conn, now)
         n = 0
         for d in dates:
-            msg = build_message(conn, d, now)
+            msg = build_message(conn, d, now, seal=not dry_run)
             if msg is None:
                 log.info("no results in the DB for %s yet", d)
                 continue
@@ -264,6 +281,9 @@ def run(dry_run: bool = False, force: bool = False, for_date: date | None = None
             n += 1
         if not dates:
             log.info("no new draw results to alert")
+        elif not dry_run:
+            for problem in seals.stamp_new():       # picks first made here are sealed here too
+                log.error("pick seals: %s", problem)
         return n
     finally:
         conn.close()

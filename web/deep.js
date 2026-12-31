@@ -289,10 +289,88 @@
     };
   });
 
+  // ================================================================ winner counts (TOTO only): tickets, not the draw
+  const NEEDS = { 3: "5 numbers", 4: "4 + additional", 5: "4 numbers", 6: "3 + additional", 7: "3 numbers", all: "Groups 5 to 7 against sales" };
+  const groupName = (g) => (g === "all" ? "All together" : "Group " + g);
+  const pct = (v, d = 0) => (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v) * 100, d) + "%";
+  const drawDate = (iso) => new Date(iso + "T12:00:00+08:00").toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", day: "numeric", month: "short", year: "numeric" });
+
+  function fillWinners() {
+    const w = G().winners;
+    ["now", "chart", "odd"].forEach((k) => { $("w-card-" + k).hidden = !w; });
+    if (view.game === "fourd") {
+      $("w-intro").textContent = "TOTO only. Singapore Pools does not publish how many 4D tickets won, so there is nothing to compare.";
+      return;
+    }
+    if (!w) { $("w-intro").textContent = "Not enough draws with prize data yet."; return; }
+    const out = w.groups.filter((g) => !g.ok), drift = w.groups.filter((g) => !g.recent_ok), one = w.groups.filter((g) => g.group !== "all");
+    $("w-intro").innerHTML = `Everything above asks whether the draw is fair. This asks something else: did each prize group have a plausible number of winners for the tickets sold?
+      A wrong count would point at ticketing, not at the balls. It is not one of the tests above and it never changes the <a href="verdict.html#toto">verdict</a>.`;
+    $("w-title").textContent = out.length === 0 ? `Draw ${w.last.no}: every group had a normal number of winners`
+      : `Draw ${w.last.no}: ${out.map((g) => groupName(g.group)).join(", ")} outside the normal range`;
+    $("w-sub").textContent = `${drawDate(w.last.date)}, about ${fmt(w.sold / 1e6, 1)} million sets of six numbers sold, worked out from the prize pool. The expected count allows for how popular ` +
+      `the drawn numbers are and for the other groups in the same draw. The normal range holds the middle ${fmt(w.middle * 100)}% of ${fmt(w.n)} past draws.`;
+    $("w-table").innerHTML = `<thead><tr><th>Prize group</th><th class="num">Winners</th><th class="num">Expected</th><th class="num">Normal range</th><th>Result</th>
+        <th class="num">Shortfall caught, one draw</th><th class="num">Shortfall caught, ${w.recent_n} draws</th></tr></thead><tbody>` +
+      w.groups.map((g) => `<tr><td>${groupName(g.group)}<span class="muted">${NEEDS[g.group]}</span></td><td class="num">${fmt(g.actual)}</td><td class="num">${fmt(g.expected)}</td>
+        <td class="num">${fmt(g.from)} to ${fmt(g.to)}</td><td>${verdict(g.ok)}</td><td class="num">${g.caught == null ? "–" : fmt(g.caught * 100) + "%"}</td>
+        <td class="num">${fmt(g.recent_caught * 100, 1)}%</td></tr>`).join("") + "</tbody>";
+    const small = one.reduce((a, b) => (a.caught < b.caught ? a : b)), big = one.reduce((a, b) => (a.caught > b.caught ? a : b)), held = w.groups.map((g) => g.held_out);
+    $("w-control").innerHTML = `<b>Planted fault.</b> Some winners were removed from one group in every past draw. The check notices 9 times in 10 when ${groupName(small.group)} loses
+      ${fmt(small.caught * 100)}% of its winners in a single draw, but ${groupName(big.group)} has to lose ${fmt(big.caught * 100)}%. A loss that lasts ${w.recent_n} draws is caught when it is smaller, as the last column shows.
+      ${drift.length ? `The last ${w.recent_n} draws are outside their range for ${drift.map((g) => groupName(g.group)).join(", ")}.` : `The last ${w.recent_n} draws are normal for every group.`}
+      <br><b>Does the range hold?</b> Set on the first half of the draws, it held ${fmt(Math.min(...held) * 100, 1)}% to ${fmt(Math.max(...held) * 100, 1)}% of the second half, depending on the group.
+      ${fmt(w.any_outside * 100, 1)}% of draws have at least one of the six checks outside.
+      <br><b>What it cannot see.</b> A fault that was there from the first draw, or one that makes a number rarer on tickets, looks the same as an unpopular number.`;
+    $("w-odd").innerHTML = `<thead><tr><th>Draw</th><th>Group</th><th class="num">Winners</th><th class="num">Against expected</th></tr></thead><tbody>` +
+      w.odd.map((o) => `<tr><td>${o.no}<span class="muted">${o.nums.join(" ")} + ${o.add}</span></td><td>${o.group === "all" ? "All" : o.group}</td><td class="num">${fmt(o.actual)}</td>
+        <td class="num">${pct(o.gap)}</td></tr>`).join("") + "</tbody>";
+    const T1 = w.totals.find((t) => t.group === 1), T2 = w.totals.find((t) => t.group === 2);
+    $("w-totals").textContent = `Groups 1 and 2 have too few winners per draw to check. Over all ${fmt(w.n)} draws, Group 1 had ${fmt(T1.actual)} winning shares against about ${fmt(T1.expected)} expected, ` +
+      `and Group 2 had ${fmt(T2.actual)} against about ${fmt(T2.expected)}.`;
+    const sel = $("w-sel");
+    if (!sel.options.length) {
+      sel.innerHTML = w.groups.map((g) => `<option value="${g.group}">${groupName(g.group)}</option>`).join("");
+      sel.value = "7";
+      sel.addEventListener("change", () => { fillWinnerNote(); W.renderAll(); });
+    }
+    fillWinnerNote();
+  }
+  function fillWinnerNote() {
+    const w = G().winners, g = w.groups.find((x) => String(x.group) === $("w-sel").value);
+    $("w-chart-sub").textContent = `${groupName(g.group)}: how far each draw's count was from expected. Inside ${pct(g.low)} to ${pct(g.high)} is normal.`;
+  }
+
+  W.chart($("c-winners"), () => {
+    const w = G().winners;
+    if (!w) return null;
+    const g = w.groups.find((x) => String(x.group) === ($("w-sel").value || "7")), v = w.series.gap[g.group], n = v.length;
+    const top = Math.min(Math.max(...v), g.high * 3.2) * 1.08, bottom = Math.max(Math.min(...v), g.low * 2.6) * 1.12;   // a few far draws are drawn at the edge
+    const years = [];
+    w.series.date.forEach((d, i) => { if (i && d.slice(0, 4) !== w.series.date[i - 1].slice(0, 4) && +d.slice(0, 4) % 2 === 0) years.push({ v: i, label: d.slice(0, 4) }); });
+    const dx = n / 420, dy = (top - bottom) / 130;
+    return {
+      x: [-n * 0.01, n * 1.01], y: [bottom, top], height: 470, xTicks: years, yTicks: W.niceTicks(bottom, top, 6, (t) => pct(t)),
+      marks: [
+        { type: "hband", y0: g.low, y1: g.high, color: "var(--band)", alpha: 0.18 },
+        { type: "hline", y: 0, color: "var(--text-3)", width: 1 },
+        { type: "rect", round: 3, items: v.map((e, i) => {
+          const y = Math.max(bottom + dy, Math.min(top - dy, e)), out = e < g.low || e > g.high;
+          return { x0: i - dx, x1: i + dx, y0: y - dy, y1: y + dy, color: out ? "var(--series-2)" : "var(--mark)",
+            tip: `<b>Draw ${w.series.no[i]}</b> · ${drawDate(w.series.date[i])}<br>${groupName(g.group)}: ${pct(e, 1)} against expected${out ? "<br>outside the normal range" : ""}` };
+        }) },
+      ],
+      legend: [{ label: "Inside the normal range", color: "var(--mark)", kind: "swatch" }, { label: "Outside", color: "var(--series-2)", kind: "swatch" },
+        { label: `Middle ${fmt(w.middle * 100)}% of draws`, color: "var(--band)", kind: "band" }],
+      aria: `${groupName(g.group)} winner counts against expected, ${fmt(n)} draws`,
+    };
+  });
+
   // ---------------------------------------------------------------- navigation
   function show() {
     NAV.set(view.game);
     fill();
+    fillWinners();
     W.renderAll();
   }
   NAV.onChange((g) => { if (DEEP[g]) { view.game = g; show(); } });

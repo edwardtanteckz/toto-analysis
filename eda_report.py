@@ -18,6 +18,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import feeds
 import report_pages
 import trust_pages
 from analysis import calibration, datacheck, history, picks, stats, verdict
@@ -104,7 +105,7 @@ def build(sims: int = stats.MC_SIMS, out_dir: Path = report_pages.REPORTS, recor
 
     template = (WEB / "template.html").read_text(encoding="utf-8")
     payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
-    app_js = (WEB / "app.js").read_text(encoding="utf-8")
+    app_js = (WEB / "seals.js").read_text(encoding="utf-8") + (WEB / "app.js").read_text(encoding="utf-8")
     outs = []
     for page in ANALYZER_PAGES:
         html = report_pages.render(report_pages.only_page(template, page), page, payload, app_js)
@@ -113,6 +114,7 @@ def build(sims: int = stats.MC_SIMS, out_dir: Path = report_pages.REPORTS, recor
         outs.append(out)
     names = {g: {t["id"]: t["name"] for t in scopes[g]["all"].get("tests", [])} for g in scopes}
     outs += trust_pages.build(vres, cal, hist, odds, names, picks_data, out_dir)
+    outs += feeds.build(vres, picks_data, out_dir)
     return outs
 
 
