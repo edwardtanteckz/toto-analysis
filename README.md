@@ -22,23 +22,25 @@ Exploratory analysis of Singapore Pools **TOTO** (6/49) and **4D** results:
 
 ## The report
 
-Nine self-contained pages in `reports/` with dependency-free **WebGL** charts (`web/charts.js`). Every page has the
-same top bar (switches game, TOTO / 4D, and opens on whichever draws next) and left rail (links the pages); the game
-travels between pages in the URL hash, e.g. `luck.html#4d`.
+Ten self-contained pages in `reports/` with no network requests; the charts are dependency-free **WebGL** (`web/charts.js`).
+The header links five sections (Fairness, Draw explorer, Picks, Odds, Methods); Fairness and Picks have a second row of
+pages. Pages about one game have a TOTO / 4D switch that opens on whichever draws next, and the choice travels between
+pages in the URL hash, e.g. `luck.html#4d`. Light and dark follow the system, with a button to switch.
 
 | Page | Contents |
 |---|---|
-| **Picks & Results** (`index.html`) | At the top, the dated fairness verdict, one line per game (see *Fairness verdict* below). Then picks for the next draw, the last draw vs the picks (with a link to the official result), recent draws (4D: top 3 prizes) |
-| **Pick analysis** (`luck.html`) | *How lucky are the picks?* Prizes won vs expected, luck percentile, performance by method, matched numbers vs the exact expected distribution (4D: closest near-miss across all 23 winners), running profit/loss per lens at $1 a set, every pick vs its draw. TOTO also shows the estimated popularity of each number with players |
-| **Odds and return** (`odds.html`) | Odds per TOTO prize group and 4D prize, typical and average prizes from the data, and the average return per $1 (TOTO about 55¢, 4D Big 65.9¢, Small 58¢): the context for the pick analysis profit/loss |
-| **EDA** (`eda.html`) | “Is it random?” Number/digit frequency with Monte Carlo bands, a period heatmap and top-3 table, Bayesian Dirichlet–multinomial posteriors with Bayes factors, randomness tests (chi-square, runs, KS on sums, lag-1 serial correlation, gap test, pair co-occurrence, 4D digit/pattern/repeat tests) with Benjamini–Hochberg correction, and their null distributions |
+| **Fairness monitor** (`index.html`) | The home page. Today's verdict per game, two years of every verdict test as monthly bars against the flag line (see *Monthly test history* below), what the tests can catch, and the latest entries of the verdict log |
+| **Next draw and results** (`picks.html`) | Picks for the next draw, the last draw vs the picks (with a link to the official result), recent draws (4D: top 3 prizes) |
+| **Ledger** (`luck.html`) | What $1 on every stored pick would have done: spent, won back and net for both games, running totals against the average result at these odds, and results by method. Then, one game at a time: prizes won vs expected, luck percentile, matched numbers vs the exact expected distribution (4D: closest near-miss across all 23 winners), running total per method, every pick vs its draw. TOTO also shows the estimated popularity of each number with players |
+| **Odds and return** (`odds.html`) | Odds per TOTO prize group and 4D prize, typical and average prizes from the data, and the average return per $1 (TOTO about 55¢, 4D Big 65.9¢, Small 58¢): the context for the ledger |
+| **Draw explorer** (`eda.html`) | How often each ball (TOTO) or digit and place (4D) was drawn, one mark each, against the range for any one of them and the limits for the most extreme. Pick a mark to read it. Then a period heatmap and top-3 table, Bayesian Dirichlet–multinomial posteriors with Bayes factors, randomness tests (chi-square, runs, KS on sums, lag-1 serial correlation, gap test, pair co-occurrence, 4D digit/pattern/repeat tests) with Benjamini–Hochberg correction, and their null distributions |
 | **Deep tests** (`deep.html`) | Six harder looks at the same question, most with a planted-flaw control: NIST SP 800-22 bit tests on an exactly-uniform bitstream built from the draws; lottery-exact tests (all pairs and triples, order statistics, carry-over); an ML distinguisher (can a neural network tell real draws from simulated fair ones on held-out data?); betting agents paid at fair odds (anytime-valid e-values); software-generator forensics (autocorrelation, hidden period, LCG fit, seed replay); Chinese calendar and star features (lunar month, zodiac, 五行, 二十八宿, 值星, 九星) vs the numbers drawn, with an out-of-sample check. One Benjamini–Hochberg correction across every test on the page. Exploratory: never changes the verdict |
-| **Verdict** (`verdict.html`) | The verdict per game, the tests that count (statistic, p, adjusted p, result), the timeline of past verdicts with the reason for each change and any corrections, and how reliable each test is: false-alarm rate on fair data and the smallest planted flaw it catches |
+| **Verdict history** (`verdict.html`) | The verdict per game, the tests that count (statistic, p, adjusted p, result), the timeline of past verdicts with the reason for each change and any corrections, and how reliable each test is: false-alarm rate on fair data and the smallest planted flaw it catches |
 | **Methods and limits** (`methods.html`) | Data source and checks, periods covered, the tests that count, the flag rule, how picks are kept, known gaps (no draw machine or ball set data is published), how to report an error, and the dated method changes |
 | **RL: Training results** (`rl-results.html`) | The deep RL agent's training: validation return per agent, every hyperparameter as PBT tunes it, fine-tuning events, diagnostics, the held-out test verdict, what the agent learned, best hyperparameters |
 | **RL: How the model works** (`rl-model.html`) | Environment, state features, network, ticket sampling, PPO, PBT, the entropy floor, scoring, and every hyperparameter |
 
-The EDA **filter** applies to every analysis on the tab: **Current year**, **All data**, or **Current month**
+The draw explorer's **filter** applies to every analysis on the page: **Current year**, **All data**, or **Current month**
 (that month in every year). "Current" is the build date in Singapore time. Each scope is analysed separately
 against 10,000 simulated fair histories of the same length. The period heatmap and top-3 table follow the filter:
 year by year (all data), month by month (current year), or the current month year by year. A scope with fewer than
@@ -53,13 +55,15 @@ year by year (all data), month by month (current year), or the current month yea
 pip install -r requirements.txt
 python update_db.py --backfill-years 2     # first load (~10 min, 1 request/sec)
 python update_db.py --toto-history --fourd-history   # TOTO since 6/49 began (Oct 2014), 4D since Jan 2000 (~1.5 h; resumable)
-python eda_report.py --open                # build index/luck/eda + verdict/methods/odds.html and open (~1 min; --sims 300 for a quick preview)
+python eda_report.py --open                # build every page except deep and rl-*, and open the site (~1 min; --sims 300 for a quick preview)
 python eda_report.py --sims 300 --out /tmp/preview --no-record   # preview elsewhere without touching the verdict history
 python -m pytest -q                        # tests (pip install pytest): parsers on saved pages, inserts, data checks, verdict rule
 python -m analysis.verdict show            # past verdicts; `correct <id> "<reason>"` adds a correction beside one
 python -m analysis.calibration --full      # re-measure false-alarm rates and detectable bias (about 20 s)
 cp .env.example .env && chmod 600 .env     # local runs only: Telegram and/or Slack settings
+python -m analysis.history                 # fill in the monthly test history (about 3 min the first time, then cached)
 python deep_report.py --open               # build deep.html (about 2 min; --quick for a faster preview)
+python deep_report.py --restyle && python rl_report.py   # after a design change: rebuild these pages around their current results
 python make_picks.py --show                # picks for the next TOTO and 4D draws
 python -m sgpools.notify --test           # send a test message now
 python results_alert.py --latest --dry-run  # preview the post-draw results alert for the latest draw
@@ -82,7 +86,7 @@ python results_alert.py --latest --dry-run  # preview the post-draw results aler
 | `trust_pages.py`, `web/static_template.html` | Front-page verdict banner, `verdict.html`, `methods.html`, `odds.html` |
 | `tests/`, `tests/fixtures/` | pytest suite; saved real Singapore Pools result pages |
 | `analysis/deep/`, `deep_report.py`, `web/deep_template.html`, `web/deep.js` | Deep tests page (see below); rebuilt by the daily job whenever there are new draws |
-| `report_pages.py`, `web/nav.html`, `web/nav.js`, `web/base.css` | Shared page shell: page list, top bar, left rail, styles |
+| `report_pages.py`, `web/nav.html`, `web/games.html`, `web/nav.js`, `web/base.css` | Shared page shell: page list, header, game switch, footer, styles |
 | `rl/`, `train_rl.py` | Deep RL agent: draw-by-draw environment with real payouts, PPO policy network, Population Based Training; `rl/infer.py` runs it with numpy for the daily picks |
 | `rl_report.py`, `web/rl_template.html`, `web/rl.js` | Builds `rl-results.html` and `rl-model.html` from `data/rl/*.json` |
 | `.github/workflows/daily.yml` | GitHub Actions schedule, manual run modes, GitHub Pages deploy |
@@ -126,7 +130,7 @@ python rl_report.py --open                  # works mid-run too
 
 ## Fairness verdict
 
-The front page opens with one plain, dated sentence per game, generated from fixed rules (`analysis/verdict.py`):
+The home page opens with one plain, dated verdict per game, generated from fixed rules (`analysis/verdict.py`):
 *No evidence of bias in N draws up to <date>*, *An unusual result … counts as evidence only if it is still unusual
 after K more draws*, *Evidence of bias …*, or *Not updated: data check failed (…)*. It never says "proven fair".
 
@@ -138,6 +142,10 @@ after K more draws*, *Evidence of bias …*, or *Not updated: data check failed 
   order, missing draw numbers, latest draw age. A failure marks that game *Not updated* and alerts on Telegram.
 - **History** (`data/verdicts.jsonl`): one record per change of data, state or method, with the draw range, test values,
   code version, data hash and the reason for the change. Append-only: the daily job refuses to commit an edited file.
+- **Monthly test history** (`analysis/history.py`, `data/test_history.json`): today's tests re-run on all draws up to
+  the end of each of the last 24 months, for the bars on the home page. The newest bar is the current verdict's own
+  p-value. Finished months are cached and re-run only when their draws or the test code change. These are re-runs, not
+  past verdicts, and never change one.
 - **False alarms and detectable bias** (`analysis/calibration.py`, `data/calibration.json`): each test on simulated fair
   histories (rate must be within a binomial tolerance of 5%, not zero) and on planted flaws (heavy ball, carry-over,
   favoured 4D digit, repeated 4D number). A quick check runs every build; the full run whenever the test code changes.
@@ -162,7 +170,7 @@ sqlite3 data/sgpools.db "SELECT draw_date, n1,n2,n3,n4,n5,n6, additional, group1
 
 The workflow runs daily at 09:23 and 22:07 Singapore, with backup runs at 10:47 and 23:41 (GitHub sometimes delays or skips scheduled runs). All are safe to run: each alert is recorded once sent. A draw's results alert is never sent before 10pm, even when GitHub starts a delayed morning run in the evening (this happens: morning runs have started as late as 8pm); one missed at night goes out with the next morning's run.
 Each run first runs the tests (nothing is updated or published if they fail).
-After each run it commits `data/sgpools.db`, `data/verdicts.jsonl`, `data/calibration.json` and `reports/*.html` back to `main`, so **`git pull` before
+After each run it commits `data/sgpools.db`, `data/verdicts.jsonl`, `data/calibration.json`, `data/test_history.json` and `reports/*.html` back to `main`, so **`git pull` before
 looking at the report or running anything locally**. The published page is
 **https://edwardtanteckz.github.io/toto-analysis/** (GitHub Pages, updated by every scheduled or manual `daily` run
 and linked from the alerts).

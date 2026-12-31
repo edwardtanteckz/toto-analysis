@@ -1,4 +1,4 @@
-/* Page logic: builds every chart spec from DATA and wires up the game switch, section rail and EDA filter. */
+/* Page logic: builds every chart spec from DATA and wires up the game switch, the draw explorer and its filter, and the ledger. */
 (function () {
   "use strict";
   const W = window.WGLCharts;
@@ -16,6 +16,7 @@
   const sgDate = (iso, opts) => new Date(iso + "T12:00:00+08:00").toLocaleDateString("en-SG",
     { timeZone: "Asia/Singapore", day: "numeric", month: "short", ...opts });
   const longDate = (iso) => sgDate(iso, { weekday: "short", year: "numeric" });
+  const dayDate = (iso) => sgDate(iso, { year: "numeric" });
   const DIVERGING_LEGEND = [{ label: "fewer than fair", color: "var(--div-neg)" }, { label: "as expected", color: "var(--div-mid)" },
     { label: "more than fair", color: "var(--div-pos)" }];
 
@@ -67,14 +68,14 @@
   });
 
   // ================================================================ navigation
-  // One page per section (PAGE); the shared nav (nav.js) handles the game switch, rail links and the URL hash,
+  // One page per section (PAGE); the shared nav (nav.js) handles the game switch, header links and the URL hash,
   // e.g. eda.html#4d/year.
   const panels = [...document.querySelectorAll("[data-panel]")];
 
   function show() {
     panels.forEach((p) => { p.hidden = p.dataset.panel !== `${view.game}/${view.sec}`; });
-    $("eda-filter").hidden = view.sec !== "eda";
     syncFilter();
+    if (view.sec === "eda") { explorerHead(); showPicked($("xp-" + view.game)); }
     NAV.set(view.game, view.sec === "eda" && view.scope !== "all" ? view.scope : "");
     W.renderAll();  // charts in hidden panels skip rendering, so draw the newly visible ones
   }
@@ -113,7 +114,7 @@
         <td class="num">${t.stat == null ? "–" : fmt(t.stat, Math.abs(t.stat) < 10 ? 3 : 1)}</td>
         <td class="num">${fmtP(t.p)}${t.p_mc != null ? "" : "<span class='muted'>*</span>"}</td>
         <td class="num">${fmtP(t.q_bh)}</td>
-        <td><span class="verdict ${ok ? "ok" : "flag"}">${ok ? "✓ Fair" : "⚠ Unusual"}</span></td></tr>`;
+        <td>${NAV.result(ok)}</td></tr>`;
     }).join("");
     el.innerHTML = `<thead><tr><th>Test</th><th class="num">Statistic</th><th class="num">p</th><th class="num">q (BH)</th><th>Result</th></tr></thead><tbody>${rows}</tbody>
       <tfoot><tr><td colspan="5" class="muted">* classical (analytic) p-value; others are empirical from ${fmt(DATA.mc_sims)} simulations.</td></tr></tfoot>`;
@@ -220,32 +221,146 @@
       .map((r) => ({ ...r, ...topCounts(Object.fromEntries(r.counts.map((v, n) => [n, v]).slice(1)), 3) }));
   }
 
-  const winSel = $("t-window");
-  const freqChart = W.chart($("c-freq"), () => {
-    const S = ts(), f = S.freq[winSel.value] || S.freq[S.windows[S.windows.length - 1]];
-    const max = Math.max(...f.observed, f.fw_hi) * 1.1;
-    return {
-      x: [0.4, 49.6], y: [0, max], height: 300, aria: "Bar chart of draw frequency per TOTO number",
-      xTicks: NUM_TICKS, yTicks: W.niceTicks(0, max, 5), xTitle: "number", yTitle: "times drawn",
-      marks: [
-        { type: "hband", y0: f.band_lo, y1: f.band_hi, color: "var(--band)", alpha: 0.13 },
-        { type: "hline", y: f.fw_hi, color: "var(--text-3)", dash: true },
-        { type: "hline", y: f.fw_lo, color: "var(--text-3)", dash: true },
-        { type: "hline", y: f.expected, color: "var(--text-2)", width: 1 },
-        { type: "rect", round: BAR_R, hitBand: true, items: f.observed.map((c, i) => ({
-          x0: i + 1 - 0.36, x1: i + 1 + 0.36, y0: 0, y1: c,
-          color: c > f.band_hi || c < f.band_lo ? "var(--series-2)" : "var(--series-1)",
-          tip: `<b>Number ${i + 1}</b><br>Drawn ${c}× (expected ${fmt(f.expected, 1)})<br>As additional: ${f.additional[i]}×<br>` +
-            `Fair 90% range: ${fmt(f.band_lo)}–${fmt(f.band_hi)}`,
-        })) },
+  // ---------------- explorer: one mark per ball (TOTO) or per digit and place (4D) against its fair range.
+  // cfg: {items: [{label, name, count, extra}], exp, lo, hi (one item's 90% range), flo, fhi (limits for the extremes),
+  //       unit, limits: [low text, high text], groups, how: [[title, text] x3]}
+  const picked = { toto: null, fourd: null };
+  function explorer(host, game, cfg) {
+    const counts = cfg.items.map((d) => d.count), dec = cfg.exp < 100 ? 1 : 0;
+    const lo0 = Math.min(cfg.flo, ...counts), hi0 = Math.max(cfg.fhi, ...counts), pad = (hi0 - lo0) * 0.12 || 1;
+    const lo = Math.max(0, lo0 - pad), hi = hi0 + pad;
+    const top = (v) => ((hi - v) / (hi - lo)) * 100, at = (v) => top(v).toFixed(2) + "%";
+    const big = Math.max(...counts), small = Math.min(...counts), out = (c) => c < cfg.lo || c > cfg.hi;
+    const far = counts.map((c) => Math.abs(c - cfg.exp));
+    if (picked[game] == null) picked[game] = far.indexOf(Math.max(...far));
+    const brk = (i) => (cfg.groups && i && i % 10 === 0 ? " gap" : "");
+    const cols = cfg.items.map((d, i) => {
+      const c = d.count, lab = c === big ? "translate(-50%,-26px)" : c === small ? "translate(-50%,10px)" : "";
+      return `<button type="button" class="${out(c) ? "out" : ""}${brk(i)}" data-i="${i}" tabindex="-1" aria-label="${d.name}: ${fmt(c)} times">` +
+        `<i style="top:${Math.min(top(c), top(cfg.exp)).toFixed(2)}%;height:${Math.abs(top(c) - top(cfg.exp)).toFixed(2)}%"></i><b style="top:${at(c)}"></b>` +
+        (lab ? `<em style="top:${at(c)};transform:${lab}">${cfg.groups ? fmt(c) : d.label + ": " + fmt(c)}</em>` : "") + "</button>";
+    }).join("");
+    const marks = [[cfg.fhi, cfg.limits[1]], [cfg.hi, cfg.unit], [cfg.exp, "Average"], [cfg.lo, cfg.unit], [cfg.flo, cfg.limits[0]]];
+    host.innerHTML = `<div class="xp-read"><div class="xp-count"></div><div class="xp-what"></div><p class="xp-say"></p></div>
+      <div class="legend"><span class="lg"><i class="lg-dot" style="--c:var(--text-3)"></i>Inside the ${cfg.unit.toLowerCase()} range</span>
+        <span class="lg"><i class="lg-dot" style="--c:var(--out)"></i>Outside it</span><span class="lg"><i style="--c:var(--band-bg);width:18px"></i>${cfg.unit} range</span>
+        <span class="lg"><i class="lg-dash" style="--c:var(--limit)"></i>Limits for the extremes</span></div>
+      <div class="xp-scroll"><div class="xp"><div class="xp-axis" aria-hidden="true">${W.niceTicks(lo, hi, 5).map((t) => `<span style="top:${at(t.v)}">${t.label}</span>`).join("")}</div>
+        <div class="xp-plot"><i class="xp-band" style="top:${at(cfg.hi)};height:${(top(cfg.lo) - top(cfg.hi)).toFixed(2)}%"></i><i class="xp-exp" style="top:${at(cfg.exp)}"></i>
+          <i class="xp-lim" style="top:${at(cfg.fhi)}"></i><i class="xp-lim" style="top:${at(cfg.flo)}"></i><div class="xp-cols" role="group" aria-label="${cfg.aria}">${cols}</div></div>
+        <div class="xp-marks" aria-hidden="true">${marks.map(([v, t]) => `<span style="top:${at(v)}">${t}: ${fmt(v)}</span>`).join("")}</div>
+        <span></span><div aria-hidden="true"><div class="xp-nums">${cfg.items.map((d, i) => `<span class="${brk(i)}">${d.label}</span>`).join("")}</div>
+          ${cfg.groups ? `<div class="xp-nums">${cfg.groups.map((g, i) => `<span class="${i ? "gap" : ""}" style="font-size:12px">${g}</span>`).join("")}</div>` : ""}</div>
+        <span class="xp-foot">${cfg.foot}</span></div></div>
+      <div class="how3">${cfg.how.map(([h, p]) => `<div><h3>${h}</h3><p>${p}</p></div>`).join("")}</div>`;
+    const btns = [...host.querySelectorAll(".xp-cols button")], nums = [...host.querySelector(".xp-nums").children];
+    function tell(i) {
+      const d = cfg.items[i], diff = d.count - cfg.exp, c = d.count;
+      btns.forEach((b, k) => { b.classList.toggle("on", k === i); b.setAttribute("aria-pressed", String(k === i)); });
+      nums.forEach((el, k) => el.classList.toggle("on", k === i));
+      host.querySelector(".xp-count").textContent = fmt(c);
+      host.querySelector(".xp-what").innerHTML = `<strong>${d.name}</strong>times in ${cfg.over}, ` +
+        (Math.abs(diff) < 0.5 ? "right on the average" : `${fmt(Math.abs(diff), dec)} ${diff < 0 ? "below" : "above"} the average`) + (d.extra ? `. ${d.extra}` : "");
+      host.querySelector(".xp-say").textContent = c < cfg.flo || c > cfg.fhi
+        ? "Outside both ranges. On its own that is not evidence, but it is worth watching."
+        : out(c) ? `Outside the range for ${cfg.one}, but inside the limits for the extremes of ${cfg.items.length}. Not unusual.`
+          : `Inside the range a fair game gives ${cfg.one}.`;
+    }
+    const pick = (i) => { picked[game] = i; btns.forEach((b, k) => { b.tabIndex = k === i ? 0 : -1; }); tell(i); };
+    btns.forEach((b, i) => {
+      b.addEventListener("pointerenter", () => tell(i));
+      b.addEventListener("click", () => pick(i));
+      b.addEventListener("keydown", (ev) => {
+        const step = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
+        if (!step) return;
+        ev.preventDefault();
+        const k = (i + step + btns.length) % btns.length;
+        pick(k); btns[k].focus();
+      });
+    });
+    host.querySelector(".xp-cols").addEventListener("pointerleave", () => tell(picked[game]));
+    pick(picked[game]);
+    showPicked(host);
+  }
+  // on a phone the explorer scrolls sideways: bring the picked mark into view
+  function showPicked(host) {
+    const sc = host.querySelector(".xp-scroll"), b = host.querySelector(".xp-cols .on");
+    if (sc && b && sc.scrollWidth > sc.clientWidth) sc.scrollLeft += b.getBoundingClientRect().left - sc.getBoundingClientRect().left - sc.clientWidth / 2;
+  }
+
+  const listed = (xs) => (xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1]);
+  const inHundred = (p) => (p < 0.01 ? "less than 1 time in 100" : `about ${Math.round(p * 100)} time${Math.round(p * 100) === 1 ? "" : "s"} in 100`);
+  const NOT_EVIDENCE = ' On its own that is not evidence: the <a href="index.html">verdict</a> weighs the tests together.';
+  let tWindow = null;
+
+  function totoExplorer() {
+    const S = ts(), all = S.windows[S.windows.length - 1];
+    if (!S.windows.includes(tWindow)) tWindow = all;
+    const f = S.freq[tWindow];
+    $("t-window").innerHTML = S.windows.slice().reverse().map((w) => `<button type="button" data-w="${w}" aria-pressed="${w === tWindow}">` +
+      `${w === all ? `All ${fmt(S.n_draws)} draws` : `Last ${w}`}</button>`).join("");
+    $("t-window").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+      tWindow = b.dataset.w; totoExplorer(); $("t-window").querySelector('[aria-pressed="true"]').focus();
+    }));
+    const missed = f.observed.map((c, i) => [c, i + 1]).filter(([c]) => c < f.band_lo || c > f.band_hi).map(([, n]) => n);
+    explorer($("xp-toto"), "toto", {
+      items: f.observed.map((c, i) => ({ label: i + 1, name: `Ball ${i + 1}`, count: c, extra: `Also ${fmt(f.additional[i])} as the additional number` })),
+      exp: f.expected, lo: f.band_lo, hi: f.band_hi, flo: f.fw_lo, fhi: f.fw_hi, unit: "One ball", one: "any one ball", over: `${fmt(f.draws)} draws`,
+      limits: ["Coldest", "Hottest"], foot: "Ball number", aria: "Times each ball was drawn",
+      how: [
+        ["The shaded band is for one ball", `Name a ball before you look, and in a fair game its count lands in the band 9 times in 10. With 49 balls, about five should miss it by luck. Here ` +
+          (missed.length ? `${missed.length} do${missed.length === 1 ? "es" : ""}${missed.length <= 10 ? ": " + listed(missed) : ""}.` : "none do.")],
+        ["The dashed lines are for the extremes", "Picking out the coldest or hottest ball afterwards needs wider limits. In a fair game the coldest of 49 drops under the lower line 1 time in 20, and the hottest passes the upper line 1 time in 20."],
+        ["It does not help you choose", "A cold ball is not due and a hot ball is not on a run. If the draw is fair, every ball has the same chance next time: 6 in 49."],
       ],
-      legend: [
-        { label: "inside 90% fair band", color: "var(--series-1)" }, { label: "outside (≈5 of 49 expected by chance)", color: "var(--series-2)" },
-        { label: "90% fair band", color: "var(--band)", kind: "band" }, { label: "hottest/coldest range", color: "var(--text-3)", kind: "dash" },
+    });
+  }
+
+  const PLACE = ["1st", "2nd", "3rd", "4th"];
+  // the value a simulated statistic stays below in a share q of fair histories, from its histogram
+  function histQuantile({ counts, edges }, q) {
+    const goal = counts.reduce((a, c) => a + c, 0) * q;
+    let sum = 0;
+    for (let i = 0; i < counts.length; i++) {
+      if (sum + counts[i] >= goal) return edges[i] + (edges[i + 1] - edges[i]) * (goal - sum) / counts[i];
+      sum += counts[i];
+    }
+    return edges[edges.length - 1];
+  }
+  function fourdExplorer() {
+    const S = fs(), exp = S.expected, one = 1.645 * Math.sqrt(exp * 0.9), far = histQuantile(S.null.max_dev, 0.95);
+    const items = S.pos_counts.flatMap((row, p) => row.map((c, d) => ({ label: d, name: `Digit ${d} in ${PLACE[p]} place`, count: c })));
+    const missed = items.filter((d) => Math.abs(d.count - exp) > one).length;
+    explorer($("xp-fourd"), "fourd", {
+      items, exp, lo: exp - one, hi: exp + one, flo: exp - far, fhi: exp + far, unit: "One digit", one: "any one digit",
+      over: `${fmt(S.n_numbers)} winning numbers`, limits: ["Lower limit", "Upper limit"], foot: "Digit and place", aria: "Times each digit was drawn in each place",
+      groups: PLACE.map((p) => p + " place"),
+      how: [
+        ["The shaded band is for one digit", `Name a digit and a place before you look, and in a fair game its count lands in the band 9 times in 10. Of the 40, about four should miss it by luck. Here ${missed ? missed + (missed === 1 ? " does." : " do.") : "none do."}`],
+        ["The dashed lines are for the extremes", "Picking out the furthest digit afterwards needs wider limits. In a fair game the furthest of the 40 crosses one of these lines 1 time in 20."],
+        ["It does not help you choose", "If the draw is fair, every 4-digit number has the same chance next time: 23 winning numbers out of 10,000."],
       ],
-    };
-  });
-  winSel.addEventListener("change", () => freqChart.render());
+    });
+  }
+
+  // the page's headline: the most extreme ball or digit in view, and how often a fair game looks like that
+  function explorerHead() {
+    if (view.game === "toto") {
+      const S = ts(), f = S.freq[S.windows[S.windows.length - 1]], p = (id) => S.tests.find((t) => t.id === id).p;
+      const cold = p("min_count") <= p("max_count"), c = cold ? Math.min(...f.observed) : Math.max(...f.observed), pv = p(cold ? "min_count" : "max_count");
+      const who = f.observed.map((v, i) => (v === c ? i + 1 : 0)).filter(Boolean), many = who.length > 1, kind = cold ? "coldest" : "hottest";
+      $("xp-title").textContent = (many ? `Balls ${listed(who)} are the ${kind} numbers. ` : `Ball ${who[0]} is the ${kind} number. `) +
+        (pv < 0.05 ? `That is ${cold ? "colder" : "hotter"} than usual.` : "That is not suspicious.");
+      $("xp-lead").innerHTML = `${many ? "Each has" : "It has"} come up ${fmt(c)} times in ${fmt(S.n_draws)} TOTO draws, against an average of ${fmt(f.expected)}. ` +
+        `One ball always has to come ${cold ? "last" : "first"}, and in a fair game it ${cold ? "falls this low" : "gets this high"} ${inHundred(pv)}.` + (pv < 0.05 ? NOT_EVIDENCE : "");
+      return;
+    }
+    const S = fs(), pv = S.tests.find((t) => t.id === "max_dev").p;
+    const far = S.pos_counts.flatMap((row, p) => row.map((c, d) => ({ c, p, d, off: Math.abs(c - S.expected) }))).sort((a, b) => b.off - a.off)[0];
+    $("xp-title").textContent = `Digit ${far.d} in ${PLACE[far.p]} place is furthest from its share. ` + (pv < 0.05 ? "That is further than usual." : "That is not suspicious.");
+    $("xp-lead").innerHTML = `It has come up ${fmt(far.c)} times in ${fmt(S.n_numbers)} winning 4D numbers, against an average of ${fmt(S.expected)}. ` +
+      `One of the 40 digits always has to be furthest off, and in a fair game it is at least this far off ${inHundred(pv)}.` + (pv < 0.05 ? NOT_EVIDENCE : "");
+  }
 
   let tRows = [];
   W.chart($("c-tperiod"), () => {
@@ -337,9 +452,7 @@
   // text and tables that depend on the filter
   function refreshToto() {
     const sc = scopeOf(T), S = ts();
-    const keep = winSel.value;
-    winSel.innerHTML = S.windows.map((w) => `<option value="${w}">${Number(w) === S.n_draws ? "All draws in view" : S.freq[w].label} (${S.freq[w].draws} draws)</option>`).join("");
-    winSel.value = S.windows.includes(keep) ? keep : S.windows[S.windows.length - 1];
+    totoExplorer();
 
     tRows = totoPeriods(sc);
     const pt = periodText(sc, "How often each number was drawn");
@@ -378,20 +491,6 @@
       return { key: y.year, label: String(y.year), draws: y.draws, pos, top: y.top, tied_more: y.tied_more };
     });
   }
-
-  W.chart($("c-heat"), () => {
-    const S = fs(), items = [];
-    S.pos_counts.forEach((row, p) => row.forEach((c, d) => {
-      const z = (c - S.expected) / Math.sqrt(S.expected * 0.9);
-      items.push({ x0: d - 0.48, x1: d + 0.48, y0: p - 0.46, y1: p + 0.46, color: W.diverging(z / 3), round: 3,
-        tip: `<b>Position ${p + 1}, digit ${d}</b><br>${fmt(c)} times (expected ${fmt(S.expected, 1)})<br>z = ${fmt(z, 2)}` });
-    }));
-    return {
-      x: [-0.5, 9.5], y: [3.5, -0.5], height: 220, pad: { l: 52 },
-      xTicks: intTicks(0, 9, 1), yLeftLabels: [0, 1, 2, 3].map((p) => ({ v: p, label: `Pos ${p + 1}` })), xTitle: "digit",
-      marks: [{ type: "rect", items }], legend: DIVERGING_LEGEND,
-    };
-  });
 
   W.chart($("c-fbayes"), () => {
     const B = fs().bayes, all = B.flatMap((b) => b.per);
@@ -438,6 +537,7 @@
 
   function refreshFourd() {
     const sc = scopeOf(F), S = fs();
+    fourdExplorer();
     fRows = fourdPeriods(sc);
     const pt = periodText(sc, "Digit frequency by position");
     $("f-period-title").textContent = pt.title;
@@ -516,9 +616,8 @@
       $(prefix + "p-sets").innerHTML = `<p class="muted">No picks yet. Run <code>python make_picks.py --show</code>.</p>`;
     } else {
       $(prefix + "p-title").textContent = `Picks for next draw · ${longDate(P.next.date)}`;
-      $(prefix + "p-sets").innerHTML = P.next.sets.map((s, i) => `<div class="pick"><div class="no">${i + 1}</div>
-        <div><span class="lens">${s.lens}</span>${isToto ? totoBalls(s.numbers, true) : `<span class="digits">${s.numbers}</span>`}</div>
-        <div class="why">${s.rationale}</div></div>`).join("");
+      $(prefix + "p-sets").innerHTML = P.next.sets.map((s) => `<div class="pick"><span class="lens">${s.lens}</span>` +
+        `${isToto ? totoBalls(s.numbers, true) : `<span class="digits">${s.numbers}</span>`}<span class="why">${s.rationale}</span></div>`).join("");
     }
 
     $(prefix + "l-body").innerHTML = lastDraw(game, P);
@@ -527,14 +626,14 @@
   renderPicks("fourd", PK.fourd, "f");
 
   $("t-recent").innerHTML = `<thead><tr><th>Draw</th><th>Date</th><th>Winning numbers</th><th>Additional</th><th class="num">Group 1 prize</th></tr></thead><tbody>` +
-    T.draws.slice(-15).reverse().map((d) => `<tr><td>${d.no}</td><td>${d.date}</td><td>${totoBalls(d.nums, false)}</td>
+    T.draws.slice(-15).reverse().map((d) => `<tr><td>${d.no}</td><td>${dayDate(d.date)}</td><td>${totoBalls(d.nums, false)}</td>
       <td><span class="ball add">${d.add}</span></td><td class="num">${money(d.g1)}</td></tr>`).join("") + "</tbody>";
   $("f-recent").innerHTML = `<thead><tr><th>Draw</th><th>Date</th><th>1st</th><th>2nd</th><th>3rd</th></tr></thead><tbody>` +
-    F.draws.slice(-15).reverse().map((d) => `<tr><td>${d.no}</td><td>${d.date}</td>` +
+    F.draws.slice(-15).reverse().map((d) => `<tr><td>${d.no}</td><td>${dayDate(d.date)}</td>` +
       ["first", "second", "third"].map((k) => `<td><span class="digits">${d[k] || "–"}</span></td>`).join("") + "</tr>").join("") + "</tbody>";
 
   // ================================================================ Pick analysis: stored picks vs actual draws
-  const LENS_COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)", "var(--div-pos)"];
+  const LENS_COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)", "var(--series-6)"];
 
   function binomCdf(k, n, p) { // P(X <= k)
     if (k < 0) return 0;
@@ -542,6 +641,66 @@
     for (let i = 1; i <= Math.min(k, n); i++) { pmf *= ((n - i + 1) / i) * (p / (1 - p)); cdf += pmf; }
     return Math.min(1, cdf);
   }
+
+  const signed = (v) => (Math.round(v) < 0 ? "−$" : "$") + fmt(Math.abs(Math.round(v)));
+
+  // ---------------- ledger: every stored pick of both games at $1, against the average result at these odds
+  function ledger() {
+    const NAME = { toto: "TOTO", fourd: "4D" }, games = ["toto", "fourd"].filter((g) => PK[g].history.length);
+    if (!games.length) {
+      $("lg-lead").textContent = "The ledger starts after the next draw: each stored pick is scored against the result.";
+      $("ledger").hidden = true;
+      return;
+    }
+    const L = {};
+    games.forEach((g) => {
+      const H = PK[g].history, act = [], avg = [];
+      let a = 0, m = 0;
+      H.forEach((h) => { a += h.sets.reduce((t, s) => t + s.amount - 1, 0); m -= h.sets.length * (1 - DATA.returns[g]); act.push(a); avg.push(m); });
+      const sets = H.flatMap((h) => h.sets), won = sets.reduce((t, s) => t + s.amount, 0), by = new Map();
+      sets.forEach((s) => {
+        const r = by.get(s.lens) || { name: s.lens, n: 0, prizes: 0, won: 0 };
+        r.n++; r.won += s.amount; r.prizes += s.amount > 0 ? 1 : 0; by.set(s.lens, r);
+      });
+      L[g] = { H, act, avg, n: sets.length, won, prizes: sets.filter((s) => s.amount > 0).map((s) => s.amount), net: a, mean: m,
+        rows: [...by.values()].sort((x, y) => (y.won - y.n) - (x.won - x.n)) };
+    });
+    const sum = (k) => games.reduce((t, g) => t + L[g][k], 0), split = (k) => games.map((g) => `${NAME[g]} ${signed(L[g][k])}`).join(", ");
+    const n = sum("n"), net = sum("net"), prizes = games.flatMap((g) => L[g].prizes), since = games.map((g) => L[g].H[0].date).sort()[0];
+    $("lg-title").textContent = net === 0 ? `Even after ${fmt(n)} picks` : `$${fmt(Math.abs(net))} ${net < 0 ? "down" : "up"} after ${fmt(n)} picks`;
+    $("lg-lead").textContent = `What $1 on every stored pick would have done since ${dayDate(since)}. No method here changes the odds; the ledger shows what the odds cost.`;
+    $("lg-kpis").innerHTML = [
+      ["Spent", "$" + fmt(n), games.map((g) => `${fmt(L[g].n)} ${NAME[g]}`).join(", ")],
+      ["Won back", "$" + fmt(sum("won")), prizes.length ? `${prizes.length} prize${prizes.length === 1 ? "" : "s"}${prizes.length <= 4 ? ": " + listed(prizes.map((v) => "$" + fmt(v))) : ""}` : "no prizes yet"],
+      ["Net", signed(net), split("net")], ["Average result at these odds", signed(sum("mean")), split("mean")],
+    ].map(([l, v, x]) => `<div><span class="l">${l}</span><span class="v">${v}</span><span class="n">${x}</span></div>`).join("");
+
+    // both charts share one scale, so the two games can be compared
+    const vals = games.flatMap((g) => [...L[g].act, ...L[g].avg, 0]), span = Math.max(...vals) - Math.min(...vals) || 1;
+    const y = [Math.min(...vals) - span * 0.08, Math.max(...vals) + span * 0.08];
+    games.forEach((g) => {
+      const { H, act, avg } = L[g], last = H.length - 1, step = Math.max(1, Math.ceil(H.length / 5));
+      $(`lg-${g}-sub`).textContent = `${fmt(H.length)} draws, ${dayDate(H[0].date)} to ${dayDate(H[last].date)}`;
+      W.chart($("c-lg-" + g), () => ({
+        x: [-0.4, Math.max(last, 1) + 0.2], y, height: 270, pad: { r: 104 }, aria: `${NAME[g]} running total, now ${signed(act[last])}, against an average of ${signed(avg[last])}`,
+        xTicks: H.map((h, i) => ({ v: i, label: sgDate(h.date) })).filter((_, i) => i % step === 0), yTicks: W.niceTicks(y[0], y[1], 5, signed),
+        marks: [
+          { type: "hline", y: 0, color: "var(--mark)", width: 1 },
+          { type: "line", points: avg.map((v, i) => [i, v]), color: "var(--mark)", width: 2, dash: true },
+          { type: "line", points: act.map((v, i) => [i, v]), color: "var(--series-1)", width: 2, tips: H.map((h, i) => `<b>${dayDate(h.date)}</b> · Draw ${h.no}<br>` +
+            `${h.sets.length} picks, won $${fmt(h.sets.reduce((t, s) => t + s.amount, 0))}<br>Total ${signed(act[i])}, average ${signed(avg[i])}`) },
+        ],
+        endLabels: [{ y: act[last], text: "Picks " + signed(act[last]), strong: true }, { y: avg[last], text: "Average " + signed(avg[last]) }],
+        legend: [{ label: "Our picks, running total", color: "var(--series-1)", kind: "line" }, { label: "Average result at these odds", color: "var(--mark)", kind: "dash" }],
+      }));
+      const row = (r, tag) => `<tr><${tag}>${r.name}</${tag}><td class="num">${fmt(r.n)}</td><td class="num">${fmt(r.prizes)}</td><td class="num">$${fmt(r.won)}</td><td class="num">${signed(r.won - r.n)}</td></tr>`;
+      $(`lg-${g}-table`).innerHTML = `<thead><tr><th>Method</th><th class="num">Picks</th><th class="num">Prizes</th><th class="num">Won</th><th class="num">Net</th></tr></thead>` +
+        `<tbody>${L[g].rows.map((r) => row(r, "td")).join("")}</tbody><tfoot>${row({ name: "All picks", n: L[g].n, prizes: L[g].prizes.length, won: L[g].won }, "th")}</tfoot>`;
+    });
+    const lucky = games.filter((g) => L[g].rows[0].prizes === 1).map((g) => `${L[g].rows[0].name} leads ${NAME[g]} because of a single $${fmt(L[g].rows[0].won)} prize.`);
+    $("lg-note").textContent = lucky.join(" ") + (lucky.length ? " " : "") + "Every pick has the same odds, so gaps between methods are luck.";
+  }
+  ledger();
 
   function luckSection(game, prefix) {
     const isToto = game === "toto";
@@ -561,10 +720,9 @@
     const pct = binomCdf(prizes - 1, n, pAny) * 100;
     const pAtLeast = 1 - binomCdf(prizes - 1, n, pAny);
     $(prefix + "k-tiles").innerHTML = `
-      <div><div class="v">${fmt(n)}</div><div class="l">${isToto ? "sets" : "numbers"} over ${fmt(H.length)} draw${H.length === 1 ? "" : "s"}</div></div>
-      <div><div class="v">${fmt(prizes)} <span class="muted" style="font-size:14px">vs ${fmt(exp, 2)}</span></div><div class="l">prizes won vs expected for random tickets</div></div>
-      <div><div class="v">${fmt(pct, 0)}%</div><div class="l">luck percentile: random players who'd have won fewer prizes (P(≥${prizes}) = ${fmtP(pAtLeast)})</div></div>
-      <div><div class="v">${won - n >= 0 ? "+" : "−"}$${fmt(Math.abs(won - n))}</div><div class="l">net: won $${fmt(won)} on $${fmt(n)} spent</div></div>`;
+      <div><div class="v">${fmt(n)}</div><div class="n">${isToto ? "sets" : "numbers"} over ${fmt(H.length)} draw${H.length === 1 ? "" : "s"}</div></div>
+      <div><div class="v">${fmt(prizes)} <small>vs ${fmt(exp, 2)}</small></div><div class="n">prizes won vs expected for random tickets</div></div>
+      <div><div class="v">${fmt(pct, 0)}%</div><div class="n">of random players would have won fewer prizes (P(≥${prizes}) = ${fmtP(pAtLeast)})</div></div>`;
 
     // Per-method scorecard: how close each lens's picks came to the actual draws vs a random ticket.
     const pmfMean = (pmf) => pmf.reduce((a, p, k) => a + k * p, 0);
@@ -573,22 +731,18 @@
       const ls = sets.filter((s) => s.lens === lens);
       const k = ls.map((s) => (isToto ? s.matched : s.best_match));
       const avg = k.reduce((a, v) => a + v, 0) / Math.max(ls.length, 1);
-      const lwon = ls.reduce((a, s) => a + s.amount, 0);
-      const lprizes = ls.filter((s) => s.amount > 0).length;
-      const net = lwon - ls.length;
       const dist = isToto
         ? [0, 1, 2].map((m) => k.filter((v) => v === m).length).concat([k.filter((v) => v >= 3).length])
         : [k.filter((v) => v <= 1).length, k.filter((v) => v === 2).length, k.filter((v) => v === 3).length, k.filter((v) => v === 4).length];
       return `<tr><td><span class="lg"><i style="--c:${LENS_COLORS[i]}"></i>${lens}</span></td><td>${fmt(ls.length)}</td>` +
         `<td><b>${fmt(avg, 2)}</b> <span class="muted">vs ${fmt(expMatch, 2)}</span></td>` +
-        dist.map((v) => `<td>${fmt(v)}</td>`).join("") +
-        `<td>${fmt(lprizes)}</td><td>${money(lwon)}</td><td>${net >= 0 ? "+" : "−"}$${fmt(Math.abs(net))}</td></tr>`;
+        dist.map((v) => `<td>${fmt(v)}</td>`).join("") + "</tr>";
     }).join("");
     $(prefix + "k-lens").innerHTML = `<thead><tr><th>Method</th><th>${isToto ? "Sets" : "Numbers"}</th>` +
       (isToto
         ? `<th>Avg numbers matched <span class="muted">vs random</span></th><th>0 hit</th><th>1 hit</th><th>2 hits</th><th>3+ hits</th>`
         : `<th>Avg digits in place, closest winner <span class="muted">vs random</span></th><th>≤1 digit</th><th>2 digits</th><th>3 digits</th><th>Exact (prize)</th>`) +
-      `<th>Prizes</th><th>Won</th><th>Net at $1/${isToto ? "set" : "number"}</th></tr></thead><tbody>${lensRows}</tbody>`;
+      `</tr></thead><tbody>${lensRows}</tbody>`;
 
     $(prefix + "k-dist-title").textContent = isToto
       ? "Winning numbers matched per set vs expected (3+ wins a prize)"
@@ -601,24 +755,37 @@
     });
 
     W.chart($("c-" + prefix + "k-pnl"), () => {
-      const cum = lensNames.map(() => [0]);
-      H.forEach((h) => h.sets.forEach((s, i) => { const c = cum[i]; if (c) c.push(c[c.length - 1] + s.amount - 1); }));
-      const vals = cum.flat();
+      // one line per method, from the draw it was added
+      const cum = lensNames.map((l) => {
+        const pts = [];
+        let v = 0;
+        H.forEach((h, k) => {
+          const s = h.sets.find((x) => x.lens === l);
+          if (s && !pts.length) pts.push([k, 0]);
+          if (s) v += s.amount - 1;
+          if (pts.length) pts.push([k + 1, v]);
+        });
+        return pts;
+      });
+      const longest = cum.reduce((a, c, i) => (c.length > cum[a].length ? i : a), 0);
+      const vals = cum.flat().map((p) => p[1]);
       const lo = Math.min(...vals, 0), hi = Math.max(...vals, 0);
       const pad = Math.max((hi - lo) * 0.08, 1);
       const step = Math.max(1, Math.ceil(H.length / 6));
       return {
         x: [0, Math.max(H.length, 1)], y: [lo - pad, hi + pad], height: 260, aria: "Running profit and loss per lens",
-        xTicks: H.map((h, i) => ({ v: i + 1, label: h.date.slice(5) })).filter((_, i) => i % step === 0),
+        xTicks: H.map((h, i) => ({ v: i + 1, label: sgDate(h.date) })).filter((_, i) => i % step === 0),
         yTicks: W.niceTicks(lo - pad, hi + pad, 5, (v) => {
           const a = Math.abs(v), sgn = v < 0 ? "−$" : "$";
           return sgn + (a >= 1e6 ? fmt(a / 1e6, 1) + "M" : a >= 1e4 ? fmt(a / 1e3, 0) + "k" : fmt(a));
         }), yTitle: "net $",
         marks: [
           { type: "hline", y: 0, color: "var(--text-3)", width: 1 },
-          ...cum.map((c, i) => ({ type: "line", points: c.map((v, k) => [k, v]), color: LENS_COLORS[i], width: 2, dots: H.length <= 30,
-            tips: i === 0 ? c.map((_, k) => `<b>${k ? H[k - 1].date : "Start"}</b><br>` +
-              lensNames.map((l, j) => `${l}: ${cum[j][k] < 0 ? "−$" : "$"}${fmt(Math.abs(cum[j][k]))}`).join("<br>")) : null })),
+          ...cum.map((c, i) => ({ type: "line", points: c, color: LENS_COLORS[i], width: 2, dots: H.length <= 30,
+            tips: i === longest ? c.map(([k]) => `<b>${k ? dayDate(H[k - 1].date) : "Start"}</b><br>` + lensNames.map((l, j) => {
+              const at = cum[j].find((p) => p[0] === k);
+              return at ? `${l}: ${signed(at[1])}` : "";
+            }).filter(Boolean).join("<br>")) : null })),
         ],
         legend: lensNames.map((l, i) => ({ label: l, color: LENS_COLORS[i], kind: "line" })),
       };
@@ -639,7 +806,7 @@
           : `<span class="digits" style="font-size:16px">${[...s.numbers].map((ch, i) => s.closest && s.closest[i] === ch ? `<span class="digit-hit">${ch}</span>` : ch).join("")}</span>`;
         return `<td>${nums}<div>${tag}</div></td>`;
       }).join("");
-      return `<tr><td>${h.date}<div class="muted">Draw ${h.no}</div></td><td>${actual}</td>${cells}</tr>`;
+      return `<tr><td>${dayDate(h.date)}<div class="muted">Draw ${h.no}</div></td><td>${actual}</td>${cells}</tr>`;
     }).join("");
     $(prefix + "k-table").innerHTML = `<thead><tr><th>Draw</th><th>Actual result</th>` +
       lensNames.map((l, i) => `<th><span class="lg"><i style="--c:${LENS_COLORS[i]}"></i>${l}</span></th>`).join("") + `</tr></thead><tbody>${rows}</tbody>`;

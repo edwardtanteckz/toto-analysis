@@ -20,7 +20,7 @@
   const view = { game: DEEP[NAV.game] ? NAV.game : NAV.upcoming, feature: null };
   const G = () => DEEP[view.game];
   const verdict = (ok) => (ok == null ? '<span class="muted">not run</span>'
-    : `<span class="verdict ${ok ? "ok" : "flag"}">${ok ? "✓ Fair" : "⚠ Unusual"}</span>`);
+    : NAV.result(ok));
 
   function testsTable(el, tests) {
     el.innerHTML = `<thead><tr><th>Test</th><th class="num">Statistic</th><th class="num">p</th><th class="num">q (BH)</th><th>Verdict</th></tr></thead><tbody>` +

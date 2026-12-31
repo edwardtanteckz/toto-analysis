@@ -3,20 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__TITLE__ · Singapore Pools Analyzer</title>
+<title>__TITLE__ · Toto Analyzer</title>
 <style>__BASE_CSS__
 /* ---------------- Deep tests page */
-.verdict-text { font-size: 15px; line-height: 1.55; margin: 8px 0 12px; max-width: 900px; }
-.sec-head { grid-column: span 12; margin: 14px 0 -4px; }
-.sec-head h2 { font-size: 20px; margin: 0 0 2px; letter-spacing: -0.02em; }
-.sec-head p { margin: 0; color: var(--text-2); font-size: 13px; max-width: 900px; }
-.sec-no { display: inline-block; min-width: 26px; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.control { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--series-3); background: var(--surface-0);
-  font-size: 13px; color: var(--text-2); }
+.verdict-text { font-size: 16px; margin: 6px 0 12px; max-width: 820px; }
+.sec-head { grid-column: span 12; margin: 28px 0 0; }
+.sec-head h2 { font-size: 24px; line-height: 1.25; letter-spacing: -0.01em; }
+.sec-head p { margin: 4px 0 0; color: var(--text-2); max-width: 820px; }
+.sec-no { display: inline-block; min-width: 26px; color: var(--text-3); font-weight: 400; }
+.control { margin: 14px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--surface-0); font-size: 14px; color: var(--text-2); }
 .control b { color: var(--text-1); }
 .kv td:first-child { color: var(--text-2); white-space: nowrap; }
-.how { color: var(--text-2); font-size: 13px; margin: 6px 0 0; max-width: 900px; }
-.how li { margin: 2px 0; }
+.how { color: var(--text-2); font-size: 14px; margin: 6px 0 0; max-width: 820px; }
 td .muted { display: block; }
 a.jump { color: inherit; }
 </style>
@@ -26,6 +24,10 @@ __NAV__
 
 <main class="wrap">
   <div id="nogl" class="nogl" hidden>WebGL is unavailable in this browser, so the charts can't render. Tables are still shown.</div>
+
+  <header class="page-head"><div><h1>Deep tests</h1><p class="lead">Harder tests than the verdict uses: bit tests, a neural network, betting agents,
+    generator forensics and the Chinese calendar. They are exploratory and never change the verdict.</p></div>
+    __GAMES__</header>
 
   <section class="grid" aria-label="Deep tests">
     <!-- ============================ VERDICT ============================ -->
@@ -144,7 +146,7 @@ __NAV__
   <p class="muted" style="margin-top:24px">Generated __GENERATED__ by <code>python deep_report.py</code>. Methods: <code>analysis/deep/</code>.
     Lottery draws are independent and designed to be uniform; this page measures how consistent the history is with that. It does not predict numbers.</p>
 </main>
-</div>
+__FOOTER__
 
 <script>__CHARTS_JS__</script>
 <script>

@@ -91,7 +91,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/sgpools.db reports/*.html
-          for f in data/verdicts.jsonl data/calibration.json; do if [ -f "$f" ]; then git add "$f"; fi; done
+          for f in data/verdicts.jsonl data/calibration.json data/test_history.json; do if [ -f "$f" ]; then git add "$f"; fi; done
           if git diff --cached --quiet; then echo "No data changes"; exit 0; fi
           git commit -m "Daily data update $(date +%F) [skip ci]"
           git pull --rebase --autostash
@@ -102,7 +102,7 @@ jobs:
         if: always() && steps.tests.outcome == 'success' && hashFiles('reports/index.html') != '' && (github.event_name == 'schedule' || github.event_name == 'push' || inputs.mode == 'daily' || inputs.mode == 'dry-run-results-alert')
         run: |
           mkdir -p _site
-          cp reports/*.html _site/   # index (Picks & Results), luck, odds, eda, deep, verdict, methods, rl-results, rl-model
+          cp reports/*.html _site/   # index (Fairness), verdict, deep, eda, picks, luck, rl-results, rl-model, odds, methods
           touch _site/.nojekyll
 
       - name: Upload Pages artifact

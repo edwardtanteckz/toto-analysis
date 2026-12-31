@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build the RL agent pages: reports/rl-results.html (training results) and rl-model.html (how the model works).
 
-Reads only the JSON logs written by train_rl.py (no torch needed), so it also works mid-run.
+Reads only the JSON logs written by train_rl.py (no torch needed), so it also works mid-run. Without the logs (they
+are not in the repo) it keeps the results already in the built page and only rebuilds the page around them.
 
     python rl_report.py          # build
     python rl_report.py --open   # build and open
@@ -56,15 +57,17 @@ def build(out_dir: Path = report_pages.REPORTS) -> list[Path]:
         p = LOG_DIR / f"{g}.json"
         if p.exists():
             games[g] = _compact(json.loads(p.read_text(encoding="utf-8")))
+    payload = json.dumps(games, separators=(",", ":")).replace("</", "<\\/") if games else report_pages.embedded_data("rl-results")
+    if not payload:
+        raise SystemExit("No training logs in data/rl/ and no built page to reuse - run train_rl.py first.")
     if not games:
-        raise SystemExit("No training logs in data/rl/ - run train_rl.py first.")
-    payload = json.dumps(games, separators=(",", ":")).replace("</", "<\\/")
+        log.info("no training logs in data/rl/: keeping the results already in %s", report_pages.FILE["rl-results"])
     template = (WEB / "rl_template.html").read_text(encoding="utf-8")
     js = (WEB / "rl.js").read_text(encoding="utf-8")
     outs = []
     for page in ("rl-results", "rl-model"):
         out = report_pages.write(page, report_pages.render(report_pages.only_page(template, page), page, payload, js), out_dir)
-        log.info("wrote %s (%.0f KB) for %s", out, out.stat().st_size / 1024, ", ".join(games))
+        log.info("wrote %s (%.0f KB) for %s", out, out.stat().st_size / 1024, ", ".join(json.loads(payload)))
         outs.append(out)
     return outs
 
