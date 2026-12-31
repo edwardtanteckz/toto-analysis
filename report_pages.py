@@ -1,8 +1,9 @@
-"""Shared page shell for the report: the 9 pages, the top navbar and the left rail.
+"""Shared page shell for the site: the 10 pages, the header with its sections, and the footer.
 
-Every page is one self-contained HTML file in reports/ (index.html is Picks & Results). The navbar and rail
-come from web/nav.html, so they are identical on every page; only the current page's rail tab is marked.
-The game (TOTO / 4D) travels between pages in the URL hash (#toto, #4d).
+Every page is one self-contained HTML file in reports/ (index.html is the Fairness page). The header comes from
+web/nav.html, so it is identical on every page; only the current section and page are marked. Pages that show one
+game at a time also hold the TOTO / 4D switch (web/games.html, placed by __GAMES__); the game travels between pages in
+the URL hash (#toto, #4d).
 """
 from __future__ import annotations
 
@@ -14,39 +15,58 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 REPORTS = ROOT / "reports"
+REPO = "https://github.com/edwardtanteckz/toto-analysis"
 
-# key, file, rail name, rail subtitle, rail group
+# key, file, page name, section. A section's first page is where its header link goes.
 PAGES = [
-    ("picks", "index.html", "Picks & Results", "Next draw and the latest result", "Analyzer"),
-    ("luck", "luck.html", "Pick analysis", "How well the picks have done", "Analyzer"),
-    ("odds", "odds.html", "Odds and return", "Odds per prize and average loss", "Analyzer"),
-    ("eda", "eda.html", "EDA", "Are the draws random?", "Analyzer"),
-    ("deep", "deep.html", "Deep tests", "NIST, ML, betting agents, Chinese calendar", "Analyzer"),
-    ("verdict", "verdict.html", "Verdict", "The tests that count and past verdicts", "Fairness"),
-    ("methods", "methods.html", "Methods and limits", "How the verdict is decided", "Fairness"),
-    ("rl-results", "rl-results.html", "Training results", "Fine-tuning curves and the test verdict", "Deep RL agent"),
-    ("rl-model", "rl-model.html", "How the model works", "State, network, reward, PPO, PBT", "Deep RL agent"),
+    ("home", "index.html", "Fairness monitor", "Fairness"),
+    ("verdict", "verdict.html", "Verdict history", "Fairness"),
+    ("deep", "deep.html", "Deep tests", "Fairness"),
+    ("eda", "eda.html", "Draw explorer", "Draw explorer"),
+    ("picks", "picks.html", "Next draw and results", "Picks"),
+    ("luck", "luck.html", "Ledger", "Picks"),
+    ("rl-results", "rl-results.html", "RL agent: training", "Picks"),
+    ("rl-model", "rl-model.html", "RL agent: how it works", "Picks"),
+    ("odds", "odds.html", "Odds and return", "Odds"),
+    ("methods", "methods.html", "Methods and limits", "Methods"),
 ]
 FILE = {k: f for k, f, *_ in PAGES}
-TITLE = {k: n for k, _, n, *_ in PAGES}
+TITLE = {k: n for k, _, n, _ in PAGES}
+SECTION = {k: s for k, *_, s in PAGES}
 
 
-def rail(current: str) -> str:
-    out, group = [], None
-    for key, file, name, sub, grp in PAGES:
-        if grp != group:
-            out.append(f'    <div class="side-group">{_html.escape(grp)}</div>')
-            group = grp
-        cur = ' aria-current="page"' if key == current else ""
-        out.append(f'    <a class="stab" href="{file}" data-href="{file}" data-page="{key}"{cur}>'
-                   f'<span class="stab-name">{_html.escape(name)}</span><span class="stab-sub">{_html.escape(sub)}</span></a>')
-    return "\n".join(out)
+def _link(key: str, text: str, current: str = "") -> str:
+    cur = f' aria-current="{current}"' if current else ""
+    return f'<a href="{FILE[key]}" data-href="{FILE[key]}"{cur}>{_html.escape(text)}</a>'
+
+
+def sections(page: str) -> str:
+    first: dict[str, str] = {}
+    for key, *_, sec in PAGES:
+        first.setdefault(sec, key)
+    return "\n".join("      " + _link(key, sec, "" if sec != SECTION[page] else "page" if key == page else "true")
+                     for sec, key in first.items())
+
+
+def subnav(page: str) -> str:
+    """The pages of this page's section, when it has more than one."""
+    keys = [k for k, *_, sec in PAGES if sec == SECTION[page]]
+    if len(keys) < 2:
+        return ""
+    links = "".join(_link(k, TITLE[k], "page" if k == page else "") for k in keys)
+    return f'  <nav class="subnav" aria-label="{_html.escape(SECTION[page])}"><div class="subnav-in">{links}</div></nav>\n'
+
+
+def footer() -> str:
+    return (f'<footer class="site-foot"><div class="site-foot-in"><span>Results from Singapore Pools, checked daily. '
+            f'Page built __GENERATED__.</span><a href="{REPO}/issues">Report an error</a></div></footer>')
 
 
 def render(template: str, page: str, data_json: str, page_js: str, extra: dict[str, str] | None = None) -> str:
-    """Fill a page template: shared CSS, navbar + rail, chart library, nav script, page script and data."""
-    nav = (WEB / "nav.html").read_text(encoding="utf-8").replace("__RAIL__", rail(page))
-    html = (template.replace("__NAV__", nav)
+    """Fill a page template: shared CSS, header, footer, game switch, chart library, nav script, page script and data."""
+    nav = (WEB / "nav.html").read_text(encoding="utf-8").replace("__SECTIONS__", sections(page)).replace("__SUBNAV__", subnav(page))
+    html = (template.replace("__NAV__", nav).replace("__FOOTER__", footer())
+                    .replace("__GAMES__", (WEB / "games.html").read_text(encoding="utf-8").rstrip())
                     .replace("__TITLE__", _html.escape(TITLE[page]))
                     .replace("__BASE_CSS__", (WEB / "base.css").read_text(encoding="utf-8"))
                     .replace("__CHARTS_JS__", (WEB / "charts.js").read_text(encoding="utf-8"))
@@ -60,13 +80,22 @@ def render(template: str, page: str, data_json: str, page_js: str, extra: dict[s
 
 
 _SECTION = re.compile(r'[ \t]*(?:<!--[^\n]*-->\s*)?<section class="grid[^"]*" data-panel="(\w+)/([\w-]+)".*?</section>\n', re.S)
-_FILTER = re.compile(r'[ \t]*<div class="filter-bar" id="eda-filter".*?\n  </div>\n', re.S)
+_BLOCK = re.compile(r'[ \t]*<!--only:([\w-]+)-->\n(.*?)[ \t]*<!--/only-->\n', re.S)
 
 
 def only_page(template: str, page: str) -> str:
-    """Drop the sections (and the EDA filter) that belong to other pages."""
-    t = _SECTION.sub(lambda m: m.group(0) if m.group(2) == page else "", template)
-    return t if page == "eda" else _FILTER.sub("", t)
+    """Drop the sections and the <!--only:page--> blocks (page heads, filter) that belong to other pages."""
+    t = _BLOCK.sub(lambda m: m.group(2) if m.group(1) == page else "", template)
+    return _SECTION.sub(lambda m: m.group(0) if m.group(2) == page else "", t)
+
+
+def embedded_data(page: str, out_dir: Path = REPORTS) -> str | None:
+    """The data already inside a built page, so its look can be rebuilt without running its analysis again."""
+    path = out_dir / FILE[page]
+    if not path.exists():
+        return None
+    m = re.search(r"^const (?:DATA|DEEP|RL) = (.*);$", path.read_text(encoding="utf-8"), re.M)
+    return m.group(1) if m else None
 
 
 def write(page: str, html: str, out_dir: Path = REPORTS) -> Path:

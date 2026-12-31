@@ -10,10 +10,11 @@
  *   xTicks: [{v,label}], yTicks: [{v,label}], xTitle, yTitle,
  *   marks: [
  *     {type:'rect', items:[{x0,x1,y0,y1,color,tip,round}]},      // data coords
- *     {type:'line', points:[[x,y],...], color, alpha, width, tips:[...]},
+ *     {type:'line', points:[[x,y],...], color, alpha, width, dash, tips:[...]},
  *     {type:'hband', y0, y1, color}, {type:'hline', y, color, width, dash}
  *   ],
- *   legend: [{label,color,kind:'swatch'|'line'|'band'}]
+ *   endLabels: [{y, text, strong}],                                // names beside the last point of a line
+ *   legend: [{label,color,kind:'swatch'|'line'|'band'|'dash'}]
  * }
  */
 (function () {
@@ -168,7 +169,15 @@
         } else if (m.type === "line") {
           const c = rgba(m.color, m.alpha), w = m.width || 2;
           const pts = m.points.map(([x, y]) => [L.sx(x), L.sy(y)]);
-          for (let i = 1; i < pts.length; i++) pushSegment(out, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], w, c);
+          for (let i = 1; i < pts.length; i++) {
+            const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+            if (!m.dash) { pushSegment(out, ax, ay, bx, by, w, c); continue; }
+            const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 10));
+            for (let k = 0; k < n; k++) {
+              const t0 = k / n, t1 = (k + 0.55) / n;
+              pushSegment(out, ax + (bx - ax) * t0, ay + (by - ay) * t0, ax + (bx - ax) * t1, ay + (by - ay) * t1, w, c);
+            }
+          }
           if (m.tips) pts.forEach((p, i) => this.hits.push({ point: p, item: { tip: m.tips[i] }, line: true }));
           if (m.dots) for (const p of pts) pushQuad(out, p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4, c, 4);
         } else if (m.type === "hline") {
@@ -215,7 +224,7 @@
     }
 
     drawAxes(ctx, spec, L) {
-      ctx.font = `11px ${cssVar("--font") || "sans-serif"}`;
+      ctx.font = `12px ${cssVar("--font") || "sans-serif"}`;
       ctx.fillStyle = cssVar("--text-2");
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
       for (const t of spec.yTicks || []) ctx.fillText(t.label, L.pad.l - 6, L.sy(t.v));
@@ -230,6 +239,17 @@
       if (spec.yLeftLabels) { // categorical y labels (heatmap rows)
         ctx.textAlign = "right"; ctx.textBaseline = "middle";
         for (const t of spec.yLeftLabels) ctx.fillText(t.label, L.pad.l - 6, L.sy(t.v));
+      }
+      if (spec.endLabels) {
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        const rows = spec.endLabels.map((l) => ({ ...l, py: L.sy(l.y) })).sort((a, b) => a.py - b.py);
+        rows.forEach((r, i) => { if (i && r.py < rows[i - 1].py + 17) r.py = rows[i - 1].py + 17; });
+        for (const r of rows) {
+          ctx.font = `${r.strong ? 600 : 400} 13px ${cssVar("--font") || "sans-serif"}`;
+          ctx.fillStyle = cssVar(r.strong ? "--text-1" : "--text-2");
+          ctx.fillText(r.text, L.w - L.pad.r + 8, r.py);
+        }
+        ctx.font = `12px ${cssVar("--font") || "sans-serif"}`;
       }
       ctx.fillStyle = cssVar("--text-3");
       if (spec.xTitle) { ctx.textAlign = "right"; ctx.textBaseline = "bottom"; ctx.fillText(spec.xTitle, L.w - L.pad.r, L.h - 1); }

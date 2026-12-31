@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Build the analyzer pages: reports/index.html (Picks & Results), luck.html (Pick analysis), eda.html (EDA),
-and the fairness pages (verdict.html, methods.html, odds.html; see trust_pages.py). Each build also records the
-verdict in data/verdicts.jsonl when it changed, and checks the verdict tests' false-alarm rate (analysis/calibration.py).
+"""Build the analyzer pages: reports/index.html (the Fairness home page) with verdict.html, methods.html and odds.html
+(see trust_pages.py), and picks.html (next draw and results), luck.html (picks ledger) and eda.html (draw explorer).
+Each build also records the verdict in data/verdicts.jsonl when it changed, checks the verdict tests' false-alarm rate
+(analysis/calibration.py) and fills in the monthly test history (analysis/history.py).
 
-All three share web/template.html; each page keeps only its own sections (see report_pages.py for the shared
-navbar and rail). The EDA page has a filter (all data / current year / current month across all years), so every
+The last three share web/template.html; each page keeps only its own sections (see report_pages.py for the shared
+header). The draw explorer has a filter (all data / current year / current month across all years), so every
 analysis is run once per filter scope. "Current" is the build date in Singapore time.
 """
 from __future__ import annotations
@@ -19,13 +20,13 @@ from pathlib import Path
 
 import report_pages
 import trust_pages
-from analysis import calibration, datacheck, picks, stats, verdict
+from analysis import calibration, datacheck, history, picks, stats, verdict
 from sgpools import db
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 ANALYZER_PAGES = ("picks", "luck", "eda")
-TRUST_PAGES = ("verdict", "methods", "odds")
+TRUST_PAGES = ("home", "verdict", "methods", "odds")
 LAST: dict = {}  # the latest build's data checks, verdict and calibration (read by run_daily)
 MIN_SCOPE_DRAWS = 12  # below this a scope's tests are meaningless (e.g. early January); the filter disables it
 log = logging.getLogger("eda_report")
@@ -65,8 +66,8 @@ def scoped(game: str, draws: list[dict], analyse, sims: int, today: date) -> dic
 
 
 def build(sims: int = stats.MC_SIMS, out_dir: Path = report_pages.REPORTS, record: bool = True) -> list[Path]:
-    """Build the analyzer and fairness pages. record=False (previews, tests) leaves data/verdicts.jsonl
-    and data/calibration.json untouched."""
+    """Build the analyzer and fairness pages. record=False (previews, tests) leaves data/verdicts.jsonl,
+    data/calibration.json and data/test_history.json untouched."""
     conn = db.connect()
     try:
         toto, fourd = stats.load_toto(conn), stats.load_fourd(conn)
@@ -90,6 +91,7 @@ def build(sims: int = stats.MC_SIMS, out_dir: Path = report_pages.REPORTS, recor
     vres = verdict.update({g: {"draws": d, "tests": scopes[g]["all"].get("tests"), "check": checks[g]}
                            for g, d in (("toto", toto), ("fourd", fourd))}, write=record)
     cal = calibration.run({"toto": len(toto), "fourd": len(fourd)}, write=record)
+    hist = history.run({"toto": toto, "fourd": fourd}, vres["current"], write=record)
     LAST.clear()
     LAST.update(checks=checks, verdict=vres, calibration=cal)
     data = _clean({
@@ -97,6 +99,7 @@ def build(sims: int = stats.MC_SIMS, out_dir: Path = report_pages.REPORTS, recor
         "toto": {"draws": stats.toto_rows(toto), "scopes": scopes["toto"]},
         "fourd": {"draws": stats.fourd_rows(fourd), **stats.fourd_by_time(fourd), "scopes": scopes["fourd"]},
         "mc_sims": sims, "picks": picks_data,
+        "returns": {"toto": odds["toto_return"], "fourd": odds["big_return"]},  # average paid back per $1 (4D: Big bet)
     })
 
     template = (WEB / "template.html").read_text(encoding="utf-8")
@@ -104,29 +107,27 @@ def build(sims: int = stats.MC_SIMS, out_dir: Path = report_pages.REPORTS, recor
     app_js = (WEB / "app.js").read_text(encoding="utf-8")
     outs = []
     for page in ANALYZER_PAGES:
-        banner = trust_pages.banner(vres) if page == "picks" else ""
-        html = report_pages.render(report_pages.only_page(template, page), page, payload, app_js,
-                                   extra={"__VERDICT__": banner})
+        html = report_pages.render(report_pages.only_page(template, page), page, payload, app_js)
         out = report_pages.write(page, html, out_dir)
         log.info("wrote %s (%.0f KB)", out, out.stat().st_size / 1024)
         outs.append(out)
     names = {g: {t["id"]: t["name"] for t in scopes[g]["all"].get("tests", [])} for g in scopes}
-    outs += trust_pages.build(vres, cal, odds, names, picks_data, out_dir)
+    outs += trust_pages.build(vres, cal, hist, odds, names, picks_data, out_dir)
     return outs
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--sims", type=int, default=stats.MC_SIMS, help="Monte Carlo simulations per scope (default 10000)")
-    p.add_argument("--open", action="store_true", help="open the report in the browser")
+    p.add_argument("--open", action="store_true", help="open the site in the browser")
     p.add_argument("--out", type=Path, default=report_pages.REPORTS, help="output folder (default reports/)")
-    p.add_argument("--no-record", action="store_true", help="preview: don't append to the verdict history or calibration file")
+    p.add_argument("--no-record", action="store_true", help="preview: don't write the verdict history, calibration or test history")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     paths = build(args.sims, args.out, record=not args.no_record)
     if args.open:
         import webbrowser
-        webbrowser.open(paths[0].as_uri())
+        webbrowser.open((args.out / "index.html").resolve().as_uri())
 
 
 if __name__ == "__main__":

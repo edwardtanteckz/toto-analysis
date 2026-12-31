@@ -98,6 +98,22 @@ def summarise(res: dict) -> dict:
             "expected_false_alarms": 0.05 * len(ps), "flagged": sum(x < 0.05 for x in q)}
 
 
+def _write(payload: str, out_dir: Path) -> list[Path]:
+    html = report_pages.render((WEB / "deep_template.html").read_text(encoding="utf-8"), PAGE, payload,
+                               (WEB / "deep.js").read_text(encoding="utf-8"))
+    out = report_pages.write(PAGE, html, out_dir)
+    log.info("wrote %s (%.0f KB)", out, out.stat().st_size / 1024)
+    return [out]
+
+
+def restyle(out_dir: Path = report_pages.REPORTS) -> list[Path]:
+    """Rebuild the page around the results already in it (after a design change), without running the tests."""
+    payload = report_pages.embedded_data(PAGE, out_dir)
+    if not payload:
+        raise SystemExit("No built deep tests page to restyle - run without --restyle.")
+    return _write(payload, out_dir)
+
+
 def build(quick: bool = False, out_dir: Path = report_pages.REPORTS) -> list[Path]:
     conn = db.connect()
     try:
@@ -110,11 +126,7 @@ def build(quick: bool = False, out_dir: Path = report_pages.REPORTS) -> list[Pat
     log.info("deep tests on %d TOTO and %d 4D draws (%s)", len(toto), len(fourd), "quick" if quick else "full")
     data = _clean({"toto": analyse("toto", toto, n), "fourd": analyse("fourd", fourd, n), "settings": n, "quick": quick})
     payload = json.dumps(data, separators=(",", ":"), default=_np).replace("</", "<\\/")
-    html = report_pages.render((WEB / "deep_template.html").read_text(encoding="utf-8"), PAGE, payload,
-                               (WEB / "deep.js").read_text(encoding="utf-8"))
-    out = report_pages.write(PAGE, html, out_dir)
-    log.info("wrote %s (%.0f KB)", out, out.stat().st_size / 1024)
-    return [out]
+    return _write(payload, out_dir)
 
 
 def _np(o):
@@ -132,10 +144,11 @@ def _np(o):
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--quick", action="store_true", help="fewer simulations (preview)")
+    p.add_argument("--restyle", action="store_true", help="only rebuild the page around its current results")
     p.add_argument("--open", action="store_true", help="open the page in the browser")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    paths = build(args.quick)
+    paths = restyle() if args.restyle else build(args.quick)
     if args.open:
         import webbrowser
         webbrowser.open(paths[0].as_uri())

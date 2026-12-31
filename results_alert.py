@@ -184,8 +184,8 @@ def upcoming_message(nxt: scraper.NextToto | None, sets: list[dict] | None = Non
             f"\n<i>{html.escape(FOURD_ODDS_NOTE)}</i>"
     url = report_url()
     if url:
-        slack += f"\n\n<{url}|:bar_chart: View the EDA report>"
-        tg += f'\n\n📊 <a href="{html.escape(url, quote=True)}">View the EDA report</a>'
+        slack += f"\n\n<{url}|:bar_chart: Open Toto Analyzer>"
+        tg += f'\n\n📊 <a href="{html.escape(url, quote=True)}">Open Toto Analyzer</a>'
     return notify.Message(slack=slack, telegram=tg)
 
 
@@ -216,8 +216,8 @@ def build_message(conn, d: str, now: datetime) -> notify.Message | None:
     else:
         url = report_url()
         if url:
-            slack += f"\n\n<{url}|:bar_chart: View the EDA report>"
-            tg += f'\n\n📊 <a href="{html.escape(url, quote=True)}">View the EDA report</a>'
+            slack += f"\n\n<{url}|:bar_chart: Open Toto Analyzer>"
+            tg += f'\n\n📊 <a href="{html.escape(url, quote=True)}">Open Toto Analyzer</a>'
     return notify.Message(slack=slack, telegram=tg)
 
 
