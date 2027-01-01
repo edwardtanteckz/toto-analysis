@@ -1,11 +1,11 @@
 {
  "format": 1,
  "about": "Every pick seal: the sealed text, its SHA-256 and the state of its outside timestamp.",
- "built_at": "2027-01-01T04:52:15+08:00",
+ "built_at": "2027-01-01T23:03:36+08:00",
  "data_to": {
   "toto": {
-   "draw_no": 4247,
-   "draw_date": "2026-12-28"
+   "draw_no": 4248,
+   "draw_date": "2027-01-01"
   },
   "fourd": {
    "draw_no": 5581,
@@ -14,6 +14,18 @@
  },
  "site": "https://edwardtanteckz.github.io/toto-analysis/",
  "seals": [
+  {
+   "draw_date": "2027-01-04",
+   "game": "toto",
+   "id": "toto-2027-01-04-1",
+   "late": false,
+   "replaces": null,
+   "sealed_at": "2027-01-01T23:03:02+08:00",
+   "sha256": "967b0494028d554e93eab6c6e051a710c3e1571a8cd5a28010b0bd8ee248dc7c",
+   "text": "toto-analysis pick seal, format 1\ngame: TOTO\ndraw date: 2027-01-04\npicks made: 2027-01-01T23:03:02+08:00\nsealed at: 2027-01-01T23:03:02+08:00\ncode: 1394415be142\nseed salt: 0\npicks:\n1 | Anti-popular | 13 33 38 43 45 47\n2 | Typical profile | 06 12 13 29 42 49\n3 | Bayesian posterior | 02 08 11 25 27 47\n4 | Most common | 08 15 22 40 46 49\n5 | RL agent | 20 23 27 35 40 44\n",
+   "replaced_by": null,
+   "stamp": "pending"
+  },
   {
    "draw_date": "2027-01-02",
    "game": "fourd",
