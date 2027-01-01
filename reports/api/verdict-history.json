@@ -1,7 +1,7 @@
 {
  "format": 1,
  "about": "Every recorded verdict and correction, newest first, exactly as stored.",
- "built_at": "2027-01-01T23:03:36+08:00",
+ "built_at": "2027-01-02T05:49:57+08:00",
  "data_to": {
   "toto": {
    "draw_no": 4248,
@@ -15,81 +15,81 @@
  "site": "https://edwardtanteckz.github.io/toto-analysis/",
  "records": [
   {
-   "kind": "verdict",
-   "game": "toto",
-   "recorded_at": "2027-01-01T23:03:29+08:00",
-   "method_version": 1,
+   "change": null,
+   "check": "",
    "code_version": "1394415be142",
    "data_hash": "63ba7fd9d93f34a3",
    "draws": {
-    "n": 1254,
-    "first_no": 2995,
-    "last_no": 4248,
     "first_date": "2014-10-09",
-    "last_date": "2027-01-01"
+    "first_no": 2995,
+    "last_date": "2027-01-01",
+    "last_no": 4248,
+    "n": 1254
    },
-   "check": "",
+   "flagged": [],
+   "game": "toto",
+   "id": "toto-4248-m1-63ba7fd9-no_evidence",
+   "kind": "verdict",
+   "method_version": 1,
+   "recorded_at": "2027-01-01T23:03:29+08:00",
+   "sentence": "TOTO: No evidence of bias in 1,254 draws up to 1 Jan 2027.",
    "state": "no_evidence",
    "tests": [
     {
+     "flagged": false,
      "id": "chi2",
      "name": "Number frequency (chi-square)",
-     "question": "Do some numbers come up more often than others?",
-     "stat": 36.47076023391813,
      "p": 0.7686231376862314,
      "p_adj": 1.0,
-     "flagged": false
+     "question": "Do some numbers come up more often than others?",
+     "stat": 36.47076023391813
     },
     {
+     "flagged": false,
      "id": "max_count",
      "name": "Hottest number (max count)",
-     "question": "Is the most frequent number more frequent than chance allows?",
-     "stat": 178.0,
      "p": 0.6676332366763323,
      "p_adj": 1.0,
-     "flagged": false
+     "question": "Is the most frequent number more frequent than chance allows?",
+     "stat": 178.0
     },
     {
+     "flagged": false,
      "id": "min_count",
      "name": "Coldest number (min count)",
-     "question": "Is the least frequent number rarer than chance allows?",
-     "stat": 122.0,
      "p": 0.13708629137086292,
      "p_adj": 1.0,
-     "flagged": false
+     "question": "Is the least frequent number rarer than chance allows?",
+     "stat": 122.0
     },
     {
+     "flagged": false,
      "id": "lag1",
      "name": "Serial correlation (lag 1)",
-     "question": "Does a number appearing make it more/less likely next draw?",
-     "stat": 0.003921074792742729,
      "p": 0.23937606239376064,
      "p_adj": 1.0,
-     "flagged": false
+     "question": "Does a number appearing make it more/less likely next draw?",
+     "stat": 0.003921074792742729
     },
     {
+     "flagged": false,
      "id": "gap_chi2",
      "name": "Gap test (geometric)",
-     "question": "Are waiting times between repeats of a number memoryless?",
-     "stat": 18.340746959253487,
      "p": 0.5331466853314668,
      "p_adj": 1.0,
-     "flagged": false
+     "question": "Are waiting times between repeats of a number memoryless?",
+     "stat": 18.340746959253487
     },
     {
+     "flagged": false,
      "id": "ks_sum",
      "name": "Sum distribution (KS vs fair)",
-     "question": "Does the sum of the 6 numbers follow the fair distribution?",
-     "stat": 0.01572464114832539,
      "p": 0.8480759620189905,
      "p_adj": 1.0,
-     "flagged": false
+     "question": "Does the sum of the 6 numbers follow the fair distribution?",
+     "stat": 0.01572464114832539
     }
-   ],
-   "flagged": [],
-   "sentence": "TOTO: No evidence of bias in 1,254 draws up to 1 Jan 2027.",
-   "id": "toto-4248-m1-63ba7fd9-no_evidence",
-   "change": null
+   ]
   },
   {
    "change": "First verdict recorded.",

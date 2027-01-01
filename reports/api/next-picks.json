@@ -1,7 +1,7 @@
 {
  "format": 1,
  "about": "The picks for the coming draws, each with its seal.",
- "built_at": "2027-01-01T23:03:36+08:00",
+ "built_at": "2027-01-02T05:49:57+08:00",
  "data_to": {
   "toto": {
    "draw_no": 4248,
@@ -78,9 +78,9 @@
     "sha256": "967b0494028d554e93eab6c6e051a710c3e1571a8cd5a28010b0bd8ee248dc7c",
     "sealed_at": "2027-01-01T23:03:02+08:00",
     "late": false,
-    "stamp": "pending",
-    "block": null,
-    "block_time": null
+    "stamp": "confirmed",
+    "block": 982633,
+    "block_time": "2027-01-01T23:12:09+08:00"
    }
   },
   "fourd": {

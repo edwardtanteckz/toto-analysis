@@ -1,7 +1,7 @@
 {
  "format": 1,
  "about": "The current verdict for each game: state, the sentence shown on the site, draws covered, flagged tests and when it was recorded.",
- "built_at": "2027-01-01T23:03:36+08:00",
+ "built_at": "2027-01-02T05:49:57+08:00",
  "data_to": {
   "toto": {
    "draw_no": 4248,
@@ -19,11 +19,11 @@
    "label": "No evidence of bias",
    "sentence": "TOTO: No evidence of bias in 1,254 draws up to 1 Jan 2027.",
    "draws": {
-    "n": 1254,
-    "first_no": 2995,
-    "last_no": 4248,
     "first_date": "2014-10-09",
-    "last_date": "2027-01-01"
+    "first_no": 2995,
+    "last_date": "2027-01-01",
+    "last_no": 4248,
+    "n": 1254
    },
    "flagged": [],
    "recorded_at": "2027-01-01T23:03:29+08:00",
