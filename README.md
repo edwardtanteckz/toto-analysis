@@ -32,7 +32,7 @@ python3 scripts/verify_picks.py      # needs only Python; also reads a downloade
 
 ## How it runs
 
-GitHub Actions runs `run_daily.sh` in the morning and after the draws at 10pm Singapore time: new results, picks, seals, pages, alert.
+GitHub Actions runs `run_daily.sh` in the morning and every hour from 1pm to 11.41pm Singapore time: new results, picks, seals, pages, alert.
 It then commits the results and publishes the site.
 
 ## Docs

@@ -2,13 +2,12 @@ name: Daily TOTO/4D job
 
 on:
   schedule:
-    # GitHub often delays or drops runs at busy times (top/half of the hour), so use off-peak minutes
-    # plus a backup run. The job is idempotent and each alert is recorded once sent, so a second run
-    # never sends a duplicate.
-    - cron: "23 1 * * *"          # 09:23 Singapore (main run)
-    - cron: "47 2 * * *"          # 10:47 Singapore (backup if the main run was skipped/late)
-    - cron: "7 14 * * *"          # 22:07 Singapore: post-draw results alert (draws are at 6.30pm)
-    - cron: "41 15 * * *"         # 23:41 Singapore (backup; each draw's results alert is sent once)
+    # GitHub starts these late: 4 to 10 hours in December 2026. The draws are at 6.30pm and the results alert goes
+    # out from 10pm, so runs are spread over the afternoon and evening: whatever the delay, one should land between
+    # 10pm and midnight. Runs are safe to repeat: one that finds nothing new changes nothing and sends nothing.
+    - cron: "23 1 * * *"          # 09:23 Singapore
+    - cron: "7 5-14 * * *"        # 13:07 to 22:07 Singapore, every hour
+    - cron: "41 15 * * *"         # 23:41 Singapore
   push:
     # A report rebuilt and committed by hand is published straight away. The bot's own
     # data-update commits are marked [skip ci], so they don't trigger this.

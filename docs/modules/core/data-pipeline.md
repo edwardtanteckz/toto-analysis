@@ -9,8 +9,12 @@ summary: "How results get from Singapore Pools into SQLite, and the checks they 
 ## Fetching
 
 - Source: the public result pages of Singapore Pools, one request a second.
-- `python -m jobs.update_db` fills in anything missing from the oldest draw held onwards. One bad page is logged and
-  tried again next time; it does not stop the run.
+- `python -m jobs.update_db` fills in anything missing from the oldest draw held onwards. One bad page does
+  not stop the run; it is tried again next time.
+- A stored draw is never fetched again, so a page is stored only when it is complete: all seven TOTO prize groups, or all
+  23 4D numbers. Right after a draw the numbers can be out before the prize table.
+- On draw night an unreadable page is normal and only logged. On special draw nights Singapore Pools sends every result page
+  to a temporary one until about 11pm. From the next day, a listed draw that can't be read is reported.
 - `--toto-history` loads every 6/49 draw, `--fourd-history` every 4D draw since 2000 (about 1.5 hours together, can be
   stopped and started again). `scripts/run_first_load.sh` does both and builds the site.
 - Older draws exist but are left out: before draw 2995 TOTO was 6/45, and early 4D draws have irregular starter counts.

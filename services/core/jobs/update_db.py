@@ -15,7 +15,8 @@ from sgpools import db, scraper
 log = logging.getLogger("update_db")
 
 
-def _sync(conn, game: str, refs, table: str, fetch, insert, since: date | None) -> int:
+def _sync(conn, game: str, refs, table: str, fetch, insert, since: date | None) -> tuple[int, list[str]]:
+    """Store the listed draws we don't have. Returns how many, and the past draws that could not be read."""
     have = db.existing_draws(conn, table)
     if since is None:
         # Incremental: fill anything missing from the oldest draw we hold onwards
@@ -26,30 +27,39 @@ def _sync(conn, game: str, refs, table: str, fetch, insert, since: date | None) 
         (r for r in refs if r.draw_no not in have and r.draw_date >= since and not r.cancelled),
         key=lambda r: r.draw_no,
     )
-    added = 0
+    added, problems = 0, []
     for i, ref in enumerate(todo, 1):
         try:
-            insert(conn, fetch(ref))
+            result = fetch(ref)
+            if not scraper.complete(result):  # a stored draw is never fetched again
+                raise ValueError("the result page is not complete")
+            insert(conn, result)
             added += 1
             if i % 25 == 0 or i == len(todo):
                 log.info("%s: %d/%d (draw %d, %s)", game, i, len(todo), ref.draw_no, ref.draw_date)
         except Exception as e:  # keep going; one bad page shouldn't stop the run
-            log.error("%s draw %d failed: %s", game, ref.draw_no, e)
-    return added
+            if ref.draw_date < date.today():
+                log.error("%s draw %d failed: %s", game, ref.draw_no, e)
+                problems.append(f"{game} draw {ref.draw_no} ({ref.draw_date:%d %b %Y}) is listed but could not be read: {e}")
+            else:  # normal on draw night: the official site holds its result pages back for a while
+                log.info("%s draw %d is not ready yet: %s", game, ref.draw_no, e)
+    return added, problems
 
 
-def update(backfill_years: float | None = None) -> dict[str, int]:
+def update(backfill_years: float | None = None) -> tuple[dict[str, int], list[str]]:
+    """Fetch new draws. Returns the number added per game, and the past draws that could not be read."""
     since = date.today() - timedelta(days=round(365.25 * backfill_years)) if backfill_years else None
     conn = db.connect()
     try:
-        added = {
+        found = {
             "toto": _sync(conn, "TOTO", scraper.toto_draw_list(), "toto_draws", scraper.fetch_toto, db.insert_toto, since),
             "fourd": _sync(conn, "4D", scraper.fourd_draw_list(), "fourd_draws", scraper.fetch_fourd, db.insert_fourd, since),
         }
     finally:
         conn.close()
+    added = {game: n for game, (n, _) in found.items()}
     log.info("added: %s", added)
-    return added
+    return added, [p for _, problems in found.values() for p in problems]
 
 
 # Where history starts for each game. Older pages exist (4D back to 1986, TOTO to the 1990s), but:

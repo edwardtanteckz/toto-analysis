@@ -103,6 +103,9 @@ def fourd_draw_list() -> list[DrawRef]:
     return _draw_list(FOURD_LIST_URL)
 
 
+TOTO_PRIZE_GROUPS = 7
+
+
 @dataclass
 class TotoResult:
     draw_no: int
@@ -217,6 +220,14 @@ def parse_fourd(html: str, expected_draw_no: int | None = None) -> FourDResult:
         starter=nums("tbodyStarterPrizes"),
         consolation=nums("tbodyConsolationPrizes"),
     )
+
+
+def complete(result: TotoResult | FourDResult) -> bool:
+    """Whether the page already showed everything. Right after a draw the numbers can be out before the prize table."""
+    if isinstance(result, FourDResult):
+        return len(result.starter) == len(result.consolation) == FOURD_PRIZES_PER_LIST
+    shares = {group: winning for group, _, winning in result.prizes}
+    return len(shares) == TOTO_PRIZE_GROUPS and bool(shares[TOTO_PRIZE_GROUPS]) and result.group1_prize is not None
 
 
 @dataclass

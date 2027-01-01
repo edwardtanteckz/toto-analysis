@@ -13,7 +13,8 @@ One message per draw date, from 10pm SGT:
 3. the next TOTO draw and its estimated Group 1 prize;
 4. the picks for the next TOTO and 4D draws, with the start of each seal.
 
-- A missed 10pm run is caught up by the next morning's run, not later.
+- The first run after 10pm sends it. GitHub starts runs late ([schedule](../../architecture/jobs-and-schedule.md)), so it can be
+  close to midnight. If none runs that night, the next day's runs catch it up, not later.
 - `result_alerts` records each date once sent, so a second run never repeats it. `--force` sends without recording.
 - If the coming draw was announced after the picks step, the alert makes and seals those picks itself.
 
