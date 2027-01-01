@@ -21,3 +21,4 @@ Newest last. Each is still in force unless marked.
 | 2026-12-31 | Data files at fixed addresses, with a format number | other programs can rely on them |
 | 2026-12-31 | Two services, `core` and `web`, with one interface between them | pages can change without touching the statistics |
 | 2026-12-31 | `data/`, `models/` and `reports/` stay in the top folder and in git | the daily job runs on GitHub and has no other storage |
+| 2027-01-01 | Runs are spread over the afternoon and evening, not set for 10pm | GitHub starts them 4 to 10 hours late |

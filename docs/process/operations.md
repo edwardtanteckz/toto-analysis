@@ -8,9 +8,11 @@ summary: "What to do when a run is missed, a check fails, a verdict is wrong or 
 
 | What happened | What to do |
 | --- | --- |
-| No alert after a draw | Look at the Actions runs. The next run catches it up until the morning after. To send it now: mode `test-results-alert` |
+| Tonight's numbers are missing | Usually timing. Look at when the last run started in Actions, and whether the official result page is back. To run it now: mode `daily` |
+| No alert after a draw | Look at the Actions runs. The next run catches it up until the day after. To send it now: mode `test-results-alert` |
 | A run was skipped | Run the workflow by hand, mode `daily`. It is safe to repeat |
 | "Tests failed" | Nothing was published. Often a changed result page: see the failing parser test |
+| "is listed but could not be read" | The official page is down or has changed. Open it: if the result is there, save the page as a fixture and fix the parser |
 | "Data check failed" | The message names the rule and the draw. Compare it with the official page, then fix the stored draw or the parser |
 | "False-alarm check failed" | A test flags fair data too often or too rarely. Run `python -m analysis.calibration --full` before trusting the verdict |
 | "A sealed pick does not match its seal" | Nothing was saved. Run `scripts/verify_picks.py` to see which draw, then look at the history of `data/pick_seals.jsonl` and `picks`. Never edit a seal to make it match |

@@ -56,6 +56,13 @@ def test_fourd_2003(page):
     assert r.draw_date == date(2003, 11, 8)
 
 
+@pytest.mark.parametrize("name", ["toto_4247.html", "toto_2995.html", "toto_4206_special.html"])
+def test_a_finished_toto_page_is_complete(page, name):
+    html = page(name)
+    assert scraper.complete(scraper.parse_toto(html))
+    assert not scraper.complete(scraper.parse_toto(html.replace("tableWinningShares", "x")))
+
+
 def test_wrong_draw_number_is_rejected(page):
     with pytest.raises(ValueError, match="expected 4246"):
         scraper.parse_toto(page("toto_4247.html"), 4246)

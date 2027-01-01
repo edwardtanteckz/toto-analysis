@@ -1,14 +1,16 @@
-"""The scheduled job (GitHub Actions, mornings and 10pm Singapore time; run_daily.sh starts it).
+"""The scheduled job (GitHub Actions, several times a day; run_daily.sh starts it).
 
 Update the database, score and make picks, seal them, rebuild the pages that changed, and send the results alert after
-every TOTO and 4D draw (a missed 10pm alert goes out next morning). It joins the two services: core does the work,
-web builds the pages. One step failing never stops the next; all problems go out in one alert at the end.
+every TOTO and 4D draw (from 10pm; a missed one goes out next morning). It joins the two services: core does the work,
+web builds the pages. One step failing never stops the next; all problems go out in one alert at the
+end, each at most once a day.
 """
 from __future__ import annotations
 
 import logging
 import traceback
 from contextlib import contextmanager
+from datetime import date
 
 from analysis import picks, seals
 from jobs import results_alert, update_db
@@ -36,7 +38,8 @@ class Job:
 
     def run(self) -> list[str]:
         with self.step("Database update"):
-            self.added = update_db.update()
+            self.added, unread = update_db.update()
+            self.errors += unread
             self.changed = any(self.added.values())
         with self.step("Picks"), db.session() as conn:
             picks.score_past(conn)
@@ -64,12 +67,28 @@ class Job:
         return self.errors
 
 
+def report(errors: list[str]) -> None:
+    """Send the problems that were not already sent today. If the database can't tell, send them all."""
+    today, new = f"{date.today()}", errors
+    try:
+        with db.session() as conn:
+            new = db.unreported(conn, errors, today)
+    except Exception:
+        log.exception("could not look up which problems were already reported")
+    if not new:
+        log.info("%d problem(s) already reported today", len(errors))
+        return
+    notify.send_text("⚠️ TOTO daily job had errors:\n" + "\n".join(new)[:2500])
+    with db.session() as conn:
+        db.record_reported(conn, new, today)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     errors = Job().run()
     if errors:
         try:
-            notify.send_text("⚠️ TOTO daily job had errors:\n" + "\n".join(errors)[:2500])
+            report(errors)
         except Exception:
             log.exception("could not post failure notice")
         raise SystemExit(1)

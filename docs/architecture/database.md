@@ -14,9 +14,10 @@ summary: "SQLite tables and the append-only record files in data/."
 | `toto_prizes` | draw and prize group | share amount and number of winning shares |
 | `fourd_draws` | 4D draw | top three prizes. From draw 1419 (1 Jan 2000) |
 | `fourd_numbers` | winning 4D number | long format: first, second, third, starter, consolation; 23 per draw |
-| `toto_next_draw` | look at the next-draw page | date and estimated Group 1 prize |
+| `toto_next_draw` | change on the next-draw page | date and estimated Group 1 prize. Until 1 Jan 2027, one row per run |
 | `picks` | pick | game, draw date, method (`lens`), numbers, reason, and the result once scored |
 | `result_alerts` | results alert sent | one per draw date, so an alert is never repeated |
+| `problem_alerts` | problem and day | so each problem is sent once a day |
 | `alerts_sent` | | history of the retired pre-draw alert |
 
 ```bash

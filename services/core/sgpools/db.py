@@ -1,6 +1,7 @@
 """SQLite schema and idempotent writers."""
 from __future__ import annotations
 
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
@@ -57,6 +58,11 @@ CREATE TABLE IF NOT EXISTS result_alerts (
     draw_date TEXT PRIMARY KEY,    -- one post-draw results alert per draw date (TOTO and/or 4D)
     sent_at   TEXT NOT NULL,
     message   TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS problem_alerts (
+    day     TEXT NOT NULL,         -- each problem is reported once a day, however often the job runs
+    problem TEXT NOT NULL,
+    PRIMARY KEY (day, problem)
 );
 CREATE TABLE IF NOT EXISTS picks (
     game       TEXT NOT NULL,      -- toto | fourd
@@ -127,8 +133,24 @@ def insert_fourd(conn, r) -> None:
 
 
 def record_next_toto(conn, nxt) -> None:
+    """Store the next draw's date and estimate if either changed, so a run that finds nothing new changes nothing."""
+    seen = (nxt.draw_date.isoformat(), nxt.est_jackpot)
+    last = conn.execute("SELECT draw_date, est_jackpot FROM toto_next_draw ORDER BY rowid DESC LIMIT 1").fetchone()
+    if last is None or tuple(last) != seen:
+        with conn:
+            conn.execute("INSERT INTO toto_next_draw VALUES (?,?,?)", (now(), *seen))
+
+
+def _problem_key(problem: str) -> str:
+    return re.sub(r"0x[0-9a-f]+", "0x", problem)  # memory addresses in error texts differ on every run
+
+
+def unreported(conn, problems: list[str], day: str) -> list[str]:
+    """The problems not yet reported on `day`."""
+    told = {r[0] for r in conn.execute("SELECT problem FROM problem_alerts WHERE day=?", (day,))}
+    return [p for p in problems if _problem_key(p) not in told]
+
+
+def record_reported(conn, problems: list[str], day: str) -> None:
     with conn:
-        conn.execute(
-            "INSERT INTO toto_next_draw VALUES (?,?,?)",
-            (now(), nxt.draw_date.isoformat(), nxt.est_jackpot),
-        )
+        conn.executemany("INSERT OR IGNORE INTO problem_alerts VALUES (?,?)", [(day, _problem_key(p)) for p in problems])

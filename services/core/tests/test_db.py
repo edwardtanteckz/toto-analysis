@@ -1,6 +1,8 @@
 """Inserting is idempotent: the same draw twice changes nothing."""
 from __future__ import annotations
 
+from datetime import date
+
 from sgpools import db, scraper
 
 
@@ -34,3 +36,18 @@ def test_stored_values_round_trip(tmp_path, page):
     assert t["draw_date"] == "2014-10-09"
     f = conn.execute("SELECT number FROM fourd_numbers WHERE category='first'").fetchone()[0]
     assert f == "0361"  # stored as text, leading zero kept
+
+
+def test_the_next_draw_is_stored_only_when_it_changes(tmp_path):
+    with db.session(tmp_path / "t.db") as conn:
+        for estimate in (1_000_000, 1_000_000, 2_500_000, 1_000_000):
+            db.record_next_toto(conn, scraper.NextToto(date(2027, 1, 4), estimate, ""))
+        assert [r[0] for r in conn.execute("SELECT est_jackpot FROM toto_next_draw")] == [1_000_000, 2_500_000, 1_000_000]
+
+
+def test_a_problem_is_new_once_a_day(tmp_path):
+    with db.session(tmp_path / "t.db") as conn:
+        db.record_reported(conn, ["timeout in <Connection at 0x7f01>"], "2027-01-01")
+        again = ["timeout in <Connection at 0x9abc>"]  # the same problem: only the memory address differs
+        assert db.unreported(conn, again, "2027-01-01") == []
+        assert db.unreported(conn, again, "2027-01-02") == again

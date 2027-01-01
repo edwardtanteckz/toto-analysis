@@ -10,13 +10,16 @@ summary: "The daily job step by step, when GitHub runs it, what it commits and w
 
 | SGT | Why |
 | --- | --- |
-| 09:23 | main morning run |
-| 10:47 | backup, in case GitHub skipped or delayed the first |
-| 22:07 | after the draws (6.30pm): results alert |
-| 23:41 | backup |
+| 09:23 | morning run |
+| 13:07 to 22:07, every hour | one of them should start between 10pm and midnight, however late GitHub is |
+| 23:41 | last run of the day |
 
-Every run is safe to repeat: draws are inserted once, each alert is recorded once sent, and a draw is sealed once. A
-results alert is never sent before 10pm on the draw night.
+**GitHub starts these runs late.** In December 2026 every run began 4 to 10 hours after its set time, so a single 10pm run
+arrived between 2am and 8am. That is why the runs are spread out. A test checks that any delay from 0 to 10 hours still
+leaves a run between 10pm and midnight. GitHub can also skip a run, so this is likely, not certain.
+
+Every run is safe to repeat: draws are inserted once, each alert is recorded once sent, and a draw is sealed once. A run
+that finds nothing new changes nothing. A results alert is never sent before 10pm on the draw night.
 
 ## The daily job
 
@@ -29,7 +32,8 @@ results alert is never sent before 10pm on the draw night.
 | Deep tests | only if there are new draws | `deep.html` |
 | Results alert | results, how the picks did, the coming draws | the pages again, if it had to seal picks itself |
 
-One step failing never stops the next. All problems go out in one message at the end, and the run is marked failed.
+One step failing never stops the next. All problems go out in one message at the end, and the run is marked failed. The
+same problem is sent once a day, however many runs meet it.
 The RL pages change only after training ([RL agent](../methods/rl-agent.md)).
 
 ## The workflow around it

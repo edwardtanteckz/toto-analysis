@@ -21,7 +21,7 @@ def built(tmp_path):
     """The files built from the real verdict history, plus one correction and one seal."""
     history = verdict.load_history()
     fix = {"kind": "correction", "id": "c1", "corrects": history[0]["id"], "game": history[0]["game"],
-           "recorded_at": "2027-01-01T00:00:00+08:00", "reason": "test"}
+           "recorded_at": "2099-01-01T00:00:00+08:00", "reason": "test"}
     vres = {"current": {g: verdict.last_record(g, history) for g in verdict.GAMES},
             "history": [r for r in history if r["kind"] == "verdict"], "corrections": {history[0]["id"]: [fix]}}
     picks_data = {"seals": [SEAL], "latest": {"toto": {"draw_no": 1}, "fourd": {"draw_no": 2}}, "fourd": {"next": None},
