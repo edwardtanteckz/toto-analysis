@@ -1,11 +1,11 @@
 {
  "format": 1,
  "about": "The picks for the coming draws, each with its seal.",
- "built_at": "2027-01-01T04:52:15+08:00",
+ "built_at": "2027-01-01T23:03:36+08:00",
  "data_to": {
   "toto": {
-   "draw_no": 4247,
-   "draw_date": "2026-12-28"
+   "draw_no": 4248,
+   "draw_date": "2027-01-01"
   },
   "fourd": {
    "draw_no": 5581,
@@ -15,39 +15,39 @@
  "site": "https://edwardtanteckz.github.io/toto-analysis/",
  "games": {
   "toto": {
-   "draw_date": "2027-01-01",
+   "draw_date": "2027-01-04",
    "picks": [
     {
      "method": "Anti-popular",
      "numbers": [
-      15,
+      13,
       33,
-      39,
-      41,
-      44,
-      46
+      38,
+      43,
+      45,
+      47
      ]
     },
     {
      "method": "Typical profile",
      "numbers": [
-      17,
-      19,
-      27,
-      31,
-      34,
-      44
+      6,
+      12,
+      13,
+      29,
+      42,
+      49
      ]
     },
     {
      "method": "Bayesian posterior",
      "numbers": [
-      5,
-      20,
-      33,
-      37,
-      41,
-      48
+      2,
+      8,
+      11,
+      25,
+      27,
+      47
      ]
     },
     {
@@ -64,8 +64,8 @@
     {
      "method": "RL agent",
      "numbers": [
-      1,
-      4,
+      20,
+      23,
       27,
       35,
       40,
@@ -74,13 +74,13 @@
     }
    ],
    "seal": {
-    "id": "toto-2027-01-01-1",
-    "sha256": "febd79edcb26ca98ec0194e5995ea212d1571cbca4160cbfb86763b0d84f3836",
-    "sealed_at": "2026-12-31T14:24:26+08:00",
+    "id": "toto-2027-01-04-1",
+    "sha256": "967b0494028d554e93eab6c6e051a710c3e1571a8cd5a28010b0bd8ee248dc7c",
+    "sealed_at": "2027-01-01T23:03:02+08:00",
     "late": false,
-    "stamp": "confirmed",
-    "block": 982407,
-    "block_time": "2026-12-31T14:30:18+08:00"
+    "stamp": "pending",
+    "block": null,
+    "block_time": null
    }
   },
   "fourd": {

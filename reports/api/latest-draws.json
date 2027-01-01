@@ -1,11 +1,11 @@
 {
  "format": 1,
  "about": "The newest TOTO and 4D results, with TOTO share amounts and winning shares per prize group.",
- "built_at": "2027-01-01T04:52:15+08:00",
+ "built_at": "2027-01-01T23:03:36+08:00",
  "data_to": {
   "toto": {
-   "draw_no": 4247,
-   "draw_date": "2026-12-28"
+   "draw_no": 4248,
+   "draw_date": "2027-01-01"
   },
   "fourd": {
    "draw_no": 5581,
@@ -15,53 +15,53 @@
  "site": "https://edwardtanteckz.github.io/toto-analysis/",
  "games": {
   "toto": {
-   "draw_no": 4247,
-   "draw_date": "2026-12-28",
+   "draw_no": 4248,
+   "draw_date": "2027-01-01",
    "numbers": [
-    3,
-    17,
-    20,
-    24,
-    26,
-    29
+    1,
+    9,
+    23,
+    39,
+    41,
+    44
    ],
-   "additional": 32,
-   "group1_prize": 5943021,
+   "additional": 38,
+   "group1_prize": 5395188,
    "prizes": [
     {
      "group": 1,
-     "share_amount": 5943021,
-     "winning_shares": 1
+     "share_amount": 1798396,
+     "winning_shares": 3
     },
     {
      "group": 2,
-     "share_amount": 120902,
-     "winning_shares": 5
+     "share_amount": 113583,
+     "winning_shares": 10
     },
     {
      "group": 3,
-     "share_amount": 1506,
-     "winning_shares": 276
+     "share_amount": 1694,
+     "winning_shares": 461
     },
     {
      "group": 4,
-     "share_amount": 352,
-     "winning_shares": 644
+     "share_amount": 432,
+     "winning_shares": 988
     },
     {
      "group": 5,
      "share_amount": 50,
-     "winning_shares": 14785
+     "winning_shares": 24153
     },
     {
      "group": 6,
      "share_amount": 25,
-     "winning_shares": 16504
+     "winning_shares": 29961
     },
     {
      "group": 7,
      "share_amount": 10,
-     "winning_shares": 252795
+     "winning_shares": 436999
     }
    ]
   },
