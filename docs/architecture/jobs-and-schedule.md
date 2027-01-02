@@ -28,15 +28,19 @@ that finds nothing new changes nothing. A results alert is never sent before 10p
 | Database update | fetch draws not yet stored | |
 | Picks | score past picks, make picks for the next draws | |
 | Seals | seal new picks, send them for an outside timestamp, follow up earlier ones | |
-| Page build | only if there are new draws, picks or seals | the seven daily pages and the data files |
-| Deep tests | only if there are new draws | `deep.html` |
+| Page build | if there are new draws, picks or seals, or the pages miss a stored draw | the seven daily pages and the data files |
+| Deep tests | if there are new draws, or the page misses a stored one | `deep.html` |
 | Results alert | results, how the picks did, the coming draws | the pages again, if it had to seal picks itself |
 
-One step failing never stops the next. All problems go out in one message at the end, and the run is marked failed. The
+One step failing never stops the next, and one game failing to update never stops the other. A page build that failed is
+tried again by the next run. All problems go out in one message at the end, and the run is marked failed. The
 same problem is sent once a day, however many runs meet it.
 The RL pages change only after training ([RL agent](../methods/rl-agent.md)).
 
 ## The workflow around it
+
+Runs wait for each other. Each one checks out `main` as it is when it starts, not as it was when GitHub queued it, so it
+sees what the run before it saved.
 
 1. **Tests.** If one fails, nothing is updated or published, and an alert is sent.
 2. **Daily job** (`./run_daily.sh`).

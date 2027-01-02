@@ -14,6 +14,11 @@ from sgpools import db, scraper
 
 log = logging.getLogger("update_db")
 
+GAMES = {
+    "toto": ("TOTO", scraper.toto_draw_list, "toto_draws", scraper.fetch_toto, db.insert_toto),
+    "fourd": ("4D", scraper.fourd_draw_list, "fourd_draws", scraper.fetch_fourd, db.insert_fourd),
+}
+
 
 def _sync(conn, game: str, refs, table: str, fetch, insert, since: date | None) -> tuple[int, list[str]]:
     """Store the listed draws we don't have. Returns how many, and the past draws that could not be read."""
@@ -47,31 +52,26 @@ def _sync(conn, game: str, refs, table: str, fetch, insert, since: date | None) 
 
 
 def update(backfill_years: float | None = None) -> tuple[dict[str, int], list[str]]:
-    """Fetch new draws. Returns the number added per game, and the past draws that could not be read."""
+    """Fetch new draws. Returns the number added per game, and the problems met."""
     since = date.today() - timedelta(days=round(365.25 * backfill_years)) if backfill_years else None
-    conn = db.connect()
-    try:
-        found = {
-            "toto": _sync(conn, "TOTO", scraper.toto_draw_list(), "toto_draws", scraper.fetch_toto, db.insert_toto, since),
-            "fourd": _sync(conn, "4D", scraper.fourd_draw_list(), "fourd_draws", scraper.fetch_fourd, db.insert_fourd, since),
-        }
-    finally:
-        conn.close()
-    added = {game: n for game, (n, _) in found.items()}
+    added, problems = {}, []
+    with db.session() as conn:
+        for game, (label, draw_list, table, fetch, insert) in GAMES.items():
+            try:
+                added[game], unread = _sync(conn, label, draw_list(), table, fetch, insert, since)
+                problems += unread
+            except Exception as e:      # the other game can still be updated
+                log.exception("%s update failed", label)
+                added[game] = 0
+                problems.append(f"{label} results could not be updated: {e}")
     log.info("added: %s", added)
-    return added, [p for _, problems in found.values() for p in problems]
+    return added, problems
 
 
 # Where history starts for each game. Older pages exist (4D back to 1986, TOTO to the 1990s), but:
 # - 4D: the early draws have irregular starter counts, so history starts in 2000;
 # - TOTO: before draw 2995 it was 6/45 with 6 prize groups, so only the current 6/49 format is loaded.
 HISTORY_FROM = {"toto": 2995, "fourd": 1419}  # TOTO 9 Oct 2014 (first 6/49 draw), 4D 1 Jan 2000
-
-GAMES = {
-    "toto": ("TOTO", scraper.toto_draw_list, "toto_draws", scraper.fetch_toto, db.insert_toto),
-    "fourd": ("4D", scraper.fourd_draw_list, "fourd_draws", scraper.fetch_fourd, db.insert_fourd),
-}
-
 
 def history(game: str, from_draw: int | None = None) -> int:
     """Load every draw of `game` from `from_draw` (default: HISTORY_FROM) up to the latest.
@@ -93,7 +93,10 @@ def history(game: str, from_draw: int | None = None) -> int:
         added, failed = 0, []
         for i, ref in enumerate(todo, 1):
             try:
-                insert(conn, fetch(ref))
+                result = fetch(ref)
+                if ref.draw_no in listed and not scraper.complete(result):
+                    raise ValueError("the result page is not complete")
+                insert(conn, result)
                 added += 1
             except Exception as e:  # cancelled/missing draws land here; re-run to retry
                 failed.append(ref.draw_no)

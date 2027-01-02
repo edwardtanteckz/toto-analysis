@@ -51,3 +51,17 @@ def test_a_past_draw_that_cannot_be_read_is_a_problem(conn):
 def test_an_incomplete_4d_result_is_not_complete():
     full = scraper.FourDResult(1, TODAY, "1234", "2345", "3456", ["0001"] * 10, ["0002"] * 10)
     assert scraper.complete(full) and not scraper.complete(replace(full, starter=["0001"] * 4))
+
+
+def test_one_game_failing_does_not_stop_the_other(monkeypatch, tmp_path):
+    real = db.session
+    monkeypatch.setattr(db, "session", lambda: real(tmp_path / "t.db"))
+
+    def offline():
+        raise OSError("offline")
+    ref = scraper.DrawRef(5000, TODAY, "")
+    monkeypatch.setattr(update_db, "GAMES", {
+        "fourd": ("4D", offline, "fourd_draws", None, None),
+        "toto": ("TOTO", lambda: [ref], "toto_draws", lambda _: RESULT, db.insert_toto)})
+    added, problems = update_db.update()
+    assert added == {"fourd": 0, "toto": 1} and len(problems) == 1 and "4D" in problems[0] and "offline" in problems[0]

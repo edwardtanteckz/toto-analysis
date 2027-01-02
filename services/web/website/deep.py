@@ -19,6 +19,12 @@ def build(out_dir: Path = core.REPORTS, quick: bool = False) -> list[Path]:
     return _write(core.deep_tests(quick), out_dir)
 
 
+def behind(newest: dict[str, str | None], out_dir: Path = core.REPORTS) -> bool:
+    """Whether the results in the page miss a stored draw. newest: game -> date of its last draw."""
+    stored = json.loads(shell.embedded_data(PAGE, out_dir) or "{}")
+    return any(stored.get(g, {}).get("last_date") != day for g, day in newest.items())
+
+
 def restyle(out_dir: Path = core.REPORTS) -> list[Path]:
     """Rebuild the page around the test results already in it. Only the winner counts, which take seconds, are worked out again."""
     stored = shell.embedded_data(PAGE)

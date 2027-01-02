@@ -20,7 +20,6 @@ and the best weights to models/rl_<game>_best.pt.
 from __future__ import annotations
 
 import argparse
-import copy
 import json
 import logging
 import math

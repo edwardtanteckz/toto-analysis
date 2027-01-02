@@ -71,13 +71,13 @@
         { type: "line", color: "var(--text-1)", width: 2.5, points: S.best.map((b, i) => [S.t[i], b]),
           tips: S.best.map((b, i) => `<b>Best so far</b> · round ${S.round[i]}<br>${pct(b, 2)} vs random ${pct(base, 2)}`) },
       ],
-      legend: [{ label: "best so far", color: "var(--text-1)", kind: "line" }, { label: "random ticket (exact)", color: "var(--text-1)", kind: "band" }, ...workerLegend()],
+      legend: [{ label: "best so far", color: "var(--text-1)", kind: "line" }, { label: "random ticket (exact)", color: "var(--text-1)", kind: "dash" }, ...workerLegend()],
     };
   });
 
   // hyperparameter trajectories
   const hpSel = $("hp-sel");
-  W.chart($("c-hp"), () => {
+  const hpChart = W.chart($("c-hp"), () => {
     const g = G(), S = g.series, k = hpSel.value, sp = g.space[k];
     if (!S.t.length || !sp) return null;
     const isLog = sp.kind === "log" || ["batch_draws", "tickets_per_draw", "hidden"].includes(k);
@@ -94,13 +94,13 @@
       legend: workerLegend(),
     };
   });
-  hpSel.addEventListener("change", () => { $("hp-desc").textContent = G().space[hpSel.value]?.desc || ""; W.renderAll(); });
+  hpSel.addEventListener("change", () => { $("hp-desc").textContent = G().space[hpSel.value]?.desc || ""; hpChart.render(); });
 
   // diagnostics
   const diagSel = $("diag-sel");
   diagSel.innerHTML = ["entropy", "train_return", "val_matches", "policy_loss", "value_loss", "approx_kl", "clip_frac", "grad_norm"]
     .map((k) => `<option value="${k}">${METRIC_LABEL[k]}</option>`).join("");
-  W.chart($("c-diag"), () => {
+  const diagChart = W.chart($("c-diag"), () => {
     const S = G().series, k = diagSel.value;
     if (!S.t.length) return null;
     const rows = S.m[k];
@@ -113,9 +113,9 @@
     if (k === "val_matches" && G().baseline.matches) marks.push({ type: "hline", y: G().baseline.matches, color: "var(--text-1)", dash: true });
     return { x: [0, tmax], y: [lo, hi], xTicks: hoursTicks(tmax), yTicks: W.niceTicks(lo, hi, 5, (v) => (isRet ? pct(v, pctDec(lo, hi)) : fmt(v, d))),
       xTitle: "training time", yTitle: METRIC_LABEL[k], marks,
-      legend: ["entropy", "val_matches"].includes(k) ? [{ label: k === "entropy" ? "uniform (max)" : "random ticket", color: "var(--text-1)", kind: "band" }] : [] };
+      legend: ["entropy", "val_matches"].includes(k) ? [{ label: k === "entropy" ? "uniform (max)" : "random ticket", color: "var(--text-1)", kind: "dash" }] : [] };
   });
-  diagSel.addEventListener("change", () => W.renderAll());
+  diagSel.addEventListener("change", () => diagChart.render());
 
   // cumulative profit on the held-out test draws
   W.chart($("c-test"), () => {
@@ -150,7 +150,7 @@
         marks: [{ type: "rect", items: p.map((v, i) => ({ x0: i + 0.58, x1: i + 1.42, y0: 0, y1: v, round: 2,
           color: f.next_pick.includes(i + 1) ? "var(--series-2)" : "var(--series-1)", tip: `<b>${i + 1}</b>: ${fmt(v * 100, 2)}% (uniform ${fmt(u * 100, 2)}%)` })) },
         { type: "hline", y: u, color: "var(--text-1)", dash: true }],
-        legend: [{ label: "agent's top 6", color: "var(--series-2)" }, { label: "other numbers", color: "var(--series-1)" }, { label: "uniform 1/49", color: "var(--text-1)", kind: "band" }],
+        legend: [{ label: "agent's top 6", color: "var(--series-2)" }, { label: "other numbers", color: "var(--series-1)" }, { label: "uniform 1/49", color: "var(--text-1)", kind: "dash" }],
       };
     }
     const p = f.item_probs, hi = Math.max(...p.flat(), 0.1) * 1.15, items = [];
@@ -164,7 +164,7 @@
       x: [0, 43], y: [0, hi], xTicks: POS.map((l, i) => ({ v: i * 11 + 5, label: l })), yTicks: W.niceTicks(0, hi, 4, (v) => fmt(v * 100, 0) + "%"),
       xTitle: "digits 0–9 in each position", yTitle: "probability",
       marks: [{ type: "rect", items }, { type: "hline", y: 0.1, color: "var(--text-1)", dash: true }],
-      legend: [{ label: "top digit", color: "var(--series-2)" }, { label: "other digits", color: "var(--series-1)" }, { label: "uniform 10%", color: "var(--text-1)", kind: "band" }],
+      legend: [{ label: "top digit", color: "var(--series-2)" }, { label: "other digits", color: "var(--series-1)" }, { label: "uniform 10%", color: "var(--text-1)", kind: "dash" }],
     };
   });
 
@@ -184,7 +184,7 @@
         { type: "rect", items: pts.map((p, j) => ({ x0: p.val_return - sx, x1: p.val_return + sx, y0: p.test_return - sy, y1: p.test_return + sy, round: 8,
           color: WORKER_COLORS[j % WORKER_COLORS.length], tip: `<b>Agent ${p.w}</b><br>Validation ${pct(p.val_return, 2)}<br>Test ${pct(p.test_return, 2)}` })) },
       ],
-      legend: [{ label: "random ticket (lines)", color: "var(--text-3)", kind: "band" }],
+      legend: [{ label: "random ticket (lines)", color: "var(--text-3)", kind: "dash" }],
     };
   });
 

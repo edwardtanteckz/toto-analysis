@@ -108,6 +108,12 @@ def existing_draws(conn, table: str) -> set[int]:
     return {r[0] for r in conn.execute(f"SELECT draw_no FROM {table}")}
 
 
+def newest_dates(conn) -> dict[str, str | None]:
+    """The date of each game's newest stored draw."""
+    return {game: conn.execute(f"SELECT MAX(draw_date) FROM {table}").fetchone()[0]
+            for game, table in (("toto", "toto_draws"), ("fourd", "fourd_draws"))}
+
+
 def insert_toto(conn, r) -> None:
     with conn:
         conn.execute(

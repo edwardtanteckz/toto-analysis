@@ -16,6 +16,7 @@ One message per draw date, from 10pm SGT:
 - The first run after 10pm sends it. GitHub starts runs late ([schedule](../../architecture/jobs-and-schedule.md)), so it can be
   close to midnight. If none runs that night, the next day's runs catch it up, not later.
 - `result_alerts` records each date once sent, so a second run never repeats it. `--force` sends without recording.
+- With two channels set up, an alert that reached one of them counts as sent. The run reports the channel that failed.
 - If the coming draw was announced after the picks step, the alert makes and seals those picks itself.
 
 ```bash

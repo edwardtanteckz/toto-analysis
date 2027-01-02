@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .common import SEED, TOTO_N, digits_of, emp_p, fourd_all, simulate_toto_main, toto_indicator, toto_main
+from .common import SEED, digits_of, emp_p, simulate_toto_main, toto_indicator, toto_main
 
 TRAIN_FRAC = 0.7
 NEG_HISTORIES = 2
@@ -161,7 +161,7 @@ def _analyse(real, n, simulate, features, flawed, reps, rng, control_what, runs=
     auc, acc = score(f_real)
     null = np.array([score(features(simulate(n, rng)))[0] for _ in range(reps)])
     c_auc, c_acc = score(features(flawed(n, rng)))
-    h, e = np.histogram(np.r_[null, auc, c_auc], bins=40)
+    _, e = np.histogram(np.r_[null, auc, c_auc], bins=40)
     hn, _ = np.histogram(null, bins=e)
     return {
         "auc": auc, "accuracy": acc, "p": emp_p(auc, null), "reps": reps,

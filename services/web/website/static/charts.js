@@ -56,7 +56,7 @@
   function setupGL() {
     glCanvas = document.createElement("canvas");
     gl = glCanvas.getContext("webgl", { premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true });
-    if (!gl) return false;
+    if (!gl) { glFailed = true; return false; }
     const sh = (type, src) => {
       const s = gl.createShader(type);
       gl.shaderSource(s, src); gl.compileShader(s);
@@ -80,13 +80,21 @@
   }
 
   // ---- colour helpers
-  const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  // Looked up once per render: a heatmap asks for the same few colours thousands of times.
+  const vars = new Map(), rgbs = new Map();
+  const forgetColours = () => { vars.clear(); rgbs.clear(); };
+  function cssVar(name) {
+    if (!vars.has(name)) vars.set(name, getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+    return vars.get(name);
+  }
   function rgba(c, a) {
     if (Array.isArray(c)) return c;
-    if (c.startsWith("var(")) c = cssVar(c.slice(4, -1));
-    const h = c.replace("#", "");
-    const n = parseInt(h.length === 3 ? h.split("").map((x) => x + x).join("") : h, 16);
-    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, a == null ? 1 : a];
+    if (!rgbs.has(c)) {
+      const h = (c.startsWith("var(") ? cssVar(c.slice(4, -1)) : c).replace("#", "");
+      const n = parseInt(h.length === 3 ? h.split("").map((x) => x + x).join("") : h, 16);
+      rgbs.set(c, [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]);
+    }
+    return [...rgbs.get(c), a == null ? 1 : a];
   }
   function mix(a, b, t) { return a.map((v, i) => v + (b[i] - v) * t); }
   // Diverging: negative -> --div-neg, 0 -> --div-mid, positive -> --div-pos. v in [-1,1].
@@ -142,6 +150,7 @@
 
     render() {
       if (!this.el.clientWidth || !initGL()) return;
+      forgetColours();                                   // the theme may have changed
       const spec = (this.spec = this.specFn());
       if (!spec) return;
       const L = (this.L = this.layout(spec));
@@ -203,7 +212,12 @@
       gl.viewport(0, 0, W, H);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      const data = new Float32Array(out.map((v, i) => { const k = i % 11; return k < 2 || (k >= 6 && k < 10) || k === 10 && v > 0 ? v * dpr : v; }));
+      const data = new Float32Array(out);
+      for (let i = 0; i < data.length; i += 11) {
+        data[i] *= dpr; data[i + 1] *= dpr;
+        for (let k = 6; k < 10; k++) data[i + k] *= dpr;
+        if (data[i + 10] > 0) data[i + 10] *= dpr;
+      }
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
       const S = 11 * 4;
