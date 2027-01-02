@@ -169,9 +169,9 @@ def _control(n, rng):
     for i in range(n):
         s = (s * 421 + 1663) % 10000
         x[i] = s
-    r, q, p_lb = _ljung_box(x / 10000)
+    _, _, p_lb = _ljung_box(x / 10000)
     a, cnt = _lcg_best(x, 10000)
-    same, lam, p_s = _successor(x, 10000)
+    same, _, _ = _successor(x, 10000)
     return {"what": "a toy linear congruential generator, x -> (421x + 1663) mod 10000",
             "lcg_found": a, "lcg_explained": cnt, "steps": n - 2, "successor_repeats": same, "ljung_p": p_lb}
 

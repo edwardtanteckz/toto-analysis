@@ -25,13 +25,13 @@ P_4D_ANY = 23 / 10_000                         # "Big" bet wins on any of 23 pri
 FOURD_DRAW_DAYS = {2, 5, 6}                    # Wed, Sat, Sun
 DRAW_TIME = time(18, 30)
 
-# Prior popularity (log-scale bump) from published lotto-player studies: birthdays and lucky numbers.
 # Lenses no longer generated; their stored picks are removed. TOTO "Posterior mean" with a flat prior ranked
 # numbers exactly like raw counts, so it always repeated "Most common".
 RETIRED = {"toto": ("Posterior mean",)}
 # Lenses recomputed on every run until their draw is sealed: the RL agent's pick follows the latest trained model.
 REFRESH = ("RL agent",)
 
+# Prior popularity (log-scale bump) from published lotto-player studies: birthdays and lucky numbers.
 LUCKY = {8: 0.03, 18: 0.03, 28: 0.03, 38: 0.02, 48: 0.01, 7: 0.02, 9: 0.015, 3: 0.01, 6: 0.01, 13: -0.01}
 
 
@@ -439,17 +439,18 @@ def fourd_near_miss(pick: str, winners) -> tuple[int, str | None, str | None]:
 def score_past(conn) -> int:
     """Score stored picks whose draw has a result. Returns number of picks scored."""
     n = 0
-    # unscored picks, plus 4D picks scored before the near-miss fields were stored
-    pending = conn.execute("SELECT * FROM picks WHERE result IS NULL OR "
-                           "(game='fourd' AND result NOT LIKE '%best_match%' AND result NOT LIKE '%no_draw%')").fetchall()
-    latest = {g: conn.execute(f"SELECT MAX(draw_date) FROM {t}").fetchone()[0] for g, t in (("toto", "toto_draws"), ("fourd", "fourd_draws"))}
+    # unscored picks, picks marked "no draw" (its result page may have been unreadable until now), and 4D picks scored
+    # before the near-miss fields were stored
+    pending = conn.execute("SELECT * FROM picks WHERE result IS NULL OR result LIKE '%no_draw%' OR "
+                           "(game='fourd' AND result NOT LIKE '%best_match%')").fetchall()
+    latest = db.newest_dates(conn)
     with conn:
         for p in pending:
             nums = json.loads(p["numbers"])
             if p["game"] == "toto":
                 d = conn.execute("SELECT * FROM toto_draws WHERE draw_date=?", (p["draw_date"],)).fetchone()
                 if d is None:
-                    if latest["toto"] and p["draw_date"] < latest["toto"]:
+                    if p["result"] is None and latest["toto"] and p["draw_date"] < latest["toto"]:
                         conn.execute("UPDATE picks SET result=? WHERE game=? AND draw_date=? AND set_no=?",
                                      (json.dumps({"no_draw": True}), p["game"], p["draw_date"], p["set_no"]))
                     continue
@@ -464,7 +465,7 @@ def score_past(conn) -> int:
             else:
                 d = conn.execute("SELECT draw_no FROM fourd_draws WHERE draw_date=?", (p["draw_date"],)).fetchone()
                 if d is None:
-                    if latest["fourd"] and p["draw_date"] < latest["fourd"]:
+                    if p["result"] is None and latest["fourd"] and p["draw_date"] < latest["fourd"]:
                         conn.execute("UPDATE picks SET result=? WHERE game=? AND draw_date=? AND set_no=?",
                                      (json.dumps({"no_draw": True}), p["game"], p["draw_date"], p["set_no"]))
                     continue

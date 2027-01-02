@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import logging
 import os
 from dataclasses import dataclass
 
@@ -18,6 +19,7 @@ import requests
 
 from toto_core.paths import ROOT
 
+log = logging.getLogger("notify")
 ENV_PATH = ROOT / ".env"
 TELEGRAM_API = "https://api.telegram.org/bot{token}/{method}"
 
@@ -74,24 +76,27 @@ def _send_slack(text: str) -> None:
         raise RuntimeError(f"Slack webhook returned HTTP {r.status_code}: {r.text[:200]}")
 
 
-def send(msg: Message) -> list[str]:
-    """Send to every configured channel. Raises if none is configured or any channel fails."""
+def send(msg: Message) -> tuple[list[str], list[str]]:
+    """Send to every configured channel. Returns (channels reached, failures). Raises if no channel was reached: then
+    the message can be sent again later without anyone getting it twice."""
     chans = channels()
     if not chans:
         raise RuntimeError("No notification channel configured: set TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID "
                            "and/or SLACK_WEBHOOK_URL (GitHub secrets or .env).")
-    errors = []
+    sent, failed = [], []
     for ch in chans:
         try:
             _send_telegram(msg.telegram) if ch == "telegram" else _send_slack(msg.slack)
+            sent.append(ch)
         except Exception as e:
-            errors.append(f"{ch}: {e}")
-    if errors:
-        raise RuntimeError("; ".join(errors))
-    return chans
+            log.error("%s: %s", ch, e)
+            failed.append(f"{ch}: {e}")
+    if not sent:
+        raise RuntimeError("; ".join(failed))
+    return sent, failed
 
 
-def send_text(text: str) -> list[str]:
+def send_text(text: str) -> tuple[list[str], list[str]]:
     return send(Message.plain(text))
 
 
@@ -122,9 +127,12 @@ def main() -> None:
     if args.chat_id:
         _chat_ids()
     elif args.test:
-        print("sent to:", ", ".join(send(Message(
+        sent, failed = send(Message(
             slack=":white_check_mark: TOTO/4D notifier test - this channel is working.",
-            telegram="✅ <b>TOTO/4D notifier test</b> - this channel is working."))))
+            telegram="✅ <b>TOTO/4D notifier test</b> - this channel is working."))
+        print("sent to:", ", ".join(sent))
+        if failed:
+            raise SystemExit("failed: " + "; ".join(failed))
     else:
         p.print_help()
 

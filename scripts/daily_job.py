@@ -36,6 +36,12 @@ class Job:
             log.exception("%s failed", name)
             self.errors.append(f"{name} failed:\n" + traceback.format_exc(limit=2))
 
+    @staticmethod
+    def newest() -> dict[str, str | None]:
+        """The last stored draw per game. Pages that miss it are behind: their build failed in an earlier run."""
+        with db.session() as conn:
+            return db.newest_dates(conn)
+
     def run(self) -> list[str]:
         with self.step("Database update"):
             self.added, unread = update_db.update()
@@ -51,10 +57,10 @@ class Job:
             self.changed |= sealed
             self.errors += [f"Pick seals: {p}" for p in problems]
         with self.step("Page build"):
-            if self.changed or build.missing(build.DAILY_PAGES):
+            if self.changed or build.missing(build.DAILY_PAGES) or build.behind(self.newest()):
                 self.errors += core.problems(build.daily_pages())
         with self.step("Deep tests"):
-            if any(self.added.values()) or build.missing([deep.PAGE]):
+            if any(self.added.values()) or build.missing([deep.PAGE]) or deep.behind(self.newest()):
                 deep.build()
         # The 10pm results alert also carries the next TOTO draw, its estimated prize and the picks. It can make and
         # seal those picks itself, when Singapore Pools announces the draw between the two steps.

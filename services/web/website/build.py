@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import webbrowser
 from pathlib import Path
@@ -28,6 +29,15 @@ def daily_pages(out_dir: Path = core.REPORTS, sims: int = core.MC_SIMS, record: 
 
 def missing(pages) -> bool:
     return not all((core.REPORTS / shell.FILE[p]).exists() for p in pages)
+
+
+def behind(newest: dict[str, str | None], folder: Path = core.REPORTS) -> bool:
+    """Whether the built pages miss a stored draw, as after a page build that failed. newest: game -> date of its last draw."""
+    path = folder / feeds.FOLDER / "latest-draws.json"
+    if not path.exists():
+        return True
+    built = json.loads(path.read_text(encoding="utf-8"))["data_to"]
+    return any(built[g]["draw_date"] != day for g, day in newest.items())
 
 
 def main() -> None:

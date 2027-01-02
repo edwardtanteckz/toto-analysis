@@ -261,7 +261,7 @@ def run(dry_run: bool = False, force: bool = False, for_date: date | None = None
     try:
         picks.score_past(conn)  # make sure tonight's picks are scored before reporting them
         dates = [for_date.isoformat()] if for_date else pending_dates(conn, now)
-        n = 0
+        n, failed = 0, []
         for d in dates:
             msg = build_message(conn, d, now, seal=not dry_run)
             if msg is None:
@@ -272,7 +272,8 @@ def run(dry_run: bool = False, force: bool = False, for_date: date | None = None
                       f"--- Telegram ---\n{msg.telegram}\n--- Slack ---\n{msg.slack}\n")
                 n += 1
                 continue
-            sent_to = notify.send(msg)
+            sent_to, missed = notify.send(msg)
+            failed += missed
             if not force:
                 with conn:
                     conn.execute("INSERT OR REPLACE INTO result_alerts VALUES (?,?,?)", (d, db.now(), msg.telegram))
@@ -283,6 +284,8 @@ def run(dry_run: bool = False, force: bool = False, for_date: date | None = None
         elif not dry_run:
             for problem in seals.stamp_new():       # picks first made here are sealed here too
                 log.error("pick seals: %s", problem)
+        if failed:      # the alert is recorded as sent, so the channels that got it do not get it again
+            raise RuntimeError("the results alert did not reach " + "; ".join(failed))
         return n
     finally:
         conn.close()

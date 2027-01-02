@@ -1,6 +1,7 @@
 """The daily job: what it rebuilds, and that one failing step never stops the others."""
 from __future__ import annotations
 
+import json
 import re
 from contextlib import nullcontext
 
@@ -9,12 +10,14 @@ import pytest
 import daily_job
 from sgpools import db
 from toto_core.paths import REPO
+from website import build, deep
 
 
 @pytest.fixture
 def job(monkeypatch):
     """A job whose steps only note that they ran. Each value can be changed by the test."""
-    ran, world = [], {"added": {"toto": 0, "fourd": 0}, "unread": [], "new_picks": False, "sealed": (False, []), "seal_counts": [1, 1], "problems": []}
+    ran, world = [], {"added": {"toto": 0, "fourd": 0}, "unread": [], "new_picks": False, "sealed": (False, []), "seal_counts": [1, 1], "problems": [],
+                       "pages_behind": False, "deep_behind": False}
 
     def note(name, value=lambda: None):
         def run(*_a, **_k):
@@ -32,6 +35,9 @@ def job(monkeypatch):
     monkeypatch.setattr(daily_job.seals, "load", lambda: [0] * world["seal_counts"].pop(0))
     monkeypatch.setattr(daily_job.build, "daily_pages", note("pages", lambda: {}))
     monkeypatch.setattr(daily_job.build, "missing", lambda pages: False)
+    monkeypatch.setattr(daily_job.db, "newest_dates", lambda conn: {})
+    monkeypatch.setattr(daily_job.build, "behind", lambda newest: world["pages_behind"])
+    monkeypatch.setattr(daily_job.deep, "behind", lambda newest: world["deep_behind"])
     monkeypatch.setattr(daily_job.core, "problems", lambda res: world["problems"])
     monkeypatch.setattr(daily_job.deep, "build", note("deep"))
     monkeypatch.setattr(daily_job.results_alert, "run", note("alert"))
@@ -44,7 +50,8 @@ def test_nothing_new_rebuilds_nothing(job):
 
 
 @pytest.mark.parametrize("change,pages", [
-    ({"added": {"toto": 1, "fourd": 0}}, ["pages", "deep"]), ({"new_picks": True}, ["pages"]), ({"sealed": (True, [])}, ["pages"])])
+    ({"added": {"toto": 1, "fourd": 0}}, ["pages", "deep"]), ({"new_picks": True}, ["pages"]), ({"sealed": (True, [])}, ["pages"]),
+    ({"pages_behind": True}, ["pages"]), ({"deep_behind": True}, ["deep"])])   # the build failed in an earlier run
 def test_what_is_new_decides_what_is_rebuilt(job, change, pages):
     j, world, ran = job
     world.update(change)
@@ -102,6 +109,22 @@ def test_a_broken_database_does_not_stop_the_message(sent, monkeypatch):
     with pytest.raises(OSError):
         daily_job.report(["Database update failed"])
     assert len(sent) == 1
+
+
+def test_a_queued_run_starts_from_what_the_run_before_it_saved():
+    """GitHub fixes a run's commit when it is queued, so the workflow must ask for the branch itself."""
+    assert "ref: ${{ github.ref_name }}" in (REPO / ".github/workflows/daily.yml").read_text()
+
+
+def test_pages_are_behind_until_they_show_the_last_stored_draw(tmp_path):
+    newest = {"toto": "2027-01-04", "fourd": "2027-01-03"}
+    (tmp_path / "api").mkdir()
+    assert build.behind(newest, tmp_path) and deep.behind(newest, tmp_path)          # nothing built yet
+    for toto, behind in (("2027-01-01", True), ("2027-01-04", False)):
+        days = {"toto": toto, "fourd": "2027-01-03"}
+        (tmp_path / "api/latest-draws.json").write_text(json.dumps({"data_to": {g: {"draw_date": d} for g, d in days.items()}}))
+        (tmp_path / "deep.html").write_text(f"const DEEP = {json.dumps({g: {'last_date': d} for g, d in days.items()})};")
+        assert build.behind(newest, tmp_path) == deep.behind(newest, tmp_path) == behind
 
 
 def test_a_run_lands_late_in_the_evening_whatever_the_delay():

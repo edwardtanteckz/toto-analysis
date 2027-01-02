@@ -122,7 +122,7 @@
           <td class="num">${fmt(f.z, 2)}</td><td class="num">${fmtP(f.p)}</td><td>${verdict(f.p >= 0.05)}</td></tr>`).join("") + "</tbody>";
     }
   }
-  $("k-sel").addEventListener("change", (e) => { view.feature = e.target.value; W.renderAll(); });
+  $("k-sel").addEventListener("change", (e) => { view.feature = e.target.value; heatChart.render(); });
 
   // ---------------------------------------------------------------- charts
   function range(vals, pad = 0.08) {
@@ -273,7 +273,7 @@
   });
 
   // 6b: group x number z-score heatmap for the selected feature
-  W.chart($("c-heat"), () => {
+  const heatChart = W.chart($("c-heat"), () => {
     const K = G().calendar;
     if (!K) return null;
     const F = K.features.find((x) => x.key === view.feature) || K.features[0], cols = K.cols, items = [];
@@ -332,7 +332,7 @@
     if (!sel.options.length) {
       sel.innerHTML = w.groups.map((g) => `<option value="${g.group}">${groupName(g.group)}</option>`).join("");
       sel.value = "7";
-      sel.addEventListener("change", () => { fillWinnerNote(); W.renderAll(); });
+      sel.addEventListener("change", () => { fillWinnerNote(); winnersChart.render(); });
     }
     fillWinnerNote();
   }
@@ -341,7 +341,7 @@
     $("w-chart-sub").textContent = `${groupName(g.group)}: how far each draw's count was from expected. Inside ${pct(g.low)} to ${pct(g.high)} is normal.`;
   }
 
-  W.chart($("c-winners"), () => {
+  const winnersChart = W.chart($("c-winners"), () => {
     const w = G().winners;
     if (!w) return null;
     const g = w.groups.find((x) => String(x.group) === ($("w-sel").value || "7")), v = w.series.gap[g.group], n = v.length;
