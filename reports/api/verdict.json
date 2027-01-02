@@ -1,15 +1,15 @@
 {
  "format": 1,
  "about": "The current verdict for each game: state, the sentence shown on the site, draws covered, flagged tests and when it was recorded.",
- "built_at": "2027-01-02T05:49:57+08:00",
+ "built_at": "2027-01-02T20:03:17+08:00",
  "data_to": {
   "toto": {
    "draw_no": 4248,
    "draw_date": "2027-01-01"
   },
   "fourd": {
-   "draw_no": 5581,
-   "draw_date": "2026-12-30"
+   "draw_no": 5582,
+   "draw_date": "2027-01-02"
   }
  },
  "site": "https://edwardtanteckz.github.io/toto-analysis/",
@@ -33,18 +33,18 @@
   "fourd": {
    "state": "no_evidence",
    "label": "No evidence of bias",
-   "sentence": "4D: No evidence of bias in 4,163 draws up to 30 Dec 2026.",
+   "sentence": "4D: No evidence of bias in 4,164 draws up to 2 Jan 2027.",
    "draws": {
-    "first_date": "2000-01-01",
+    "n": 4164,
     "first_no": 1419,
-    "last_date": "2026-12-30",
-    "last_no": 5581,
-    "n": 4163
+    "last_no": 5582,
+    "first_date": "2000-01-01",
+    "last_date": "2027-01-02"
    },
    "flagged": [],
-   "recorded_at": "2026-12-31T10:33:14+08:00",
+   "recorded_at": "2027-01-02T20:03:14+08:00",
    "method_version": 1,
-   "id": "fourd-5581-m1-fc74e996-no_evidence"
+   "id": "fourd-5582-m1-c6dadc86-no_evidence"
   }
  }
 }

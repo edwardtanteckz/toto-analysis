@@ -2,17 +2,6 @@
 "code_key": "943ad30b23193571",
 "games": {
 "fourd": {
-"2025-01": {
-"data_hash": "565bec3aba131780",
-"n": 3863,
-"p": {
-"max_dev": 0.727636,
-"pattern": 0.075554,
-"pos_chi2": 0.625687,
-"repeats": 1.0,
-"runs_first": 0.879312
-}
-},
 "2025-02": {
 "data_hash": "7a2b79cf72ec0ed3",
 "n": 3875,
@@ -253,6 +242,17 @@
 "pos_chi2": 0.44078,
 "repeats": 0.653673,
 "runs_first": 0.849564
+}
+},
+"2026-12": {
+"data_hash": "fc74e996b3a9ba51",
+"n": 4163,
+"p": {
+"max_dev": 0.47926,
+"pattern": 0.015859,
+"pos_chi2": 0.470265,
+"repeats": 0.647176,
+"runs_first": 0.911439
 }
 }
 },
